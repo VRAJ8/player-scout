@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.player-scout.daily</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/vrajpatel/Documents/player-scout/scripts/daily_refresh.sh</string>
+    </array>
+
+    <!-- 07:30 local. RunAtLoad catches up if the Mac was asleep. -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key><integer>7</integer>
+        <key>Minute</key><integer>30</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/vrajpatel/Documents/player-scout/logs/launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/vrajpatel/Documents/player-scout/logs/launchd.err</string>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/vrajpatel/Documents/player-scout</string>
+</dict>
+</plist>
