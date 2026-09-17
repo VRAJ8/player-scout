@@ -1,0 +1,91 @@
+"""Fail loudly when a data source stops giving us data.
+
+This module exists because of a specific, expensive mistake. FBref removed
+its advanced stats in January 2026 after Opta terminated their agreement.
+The pages kept loading. The rows were all still there. Every stat cell was
+simply empty. The pipeline carried on, filled the missing percentiles with
+0.5, and produced confident, plausible-looking nonsense -- Bellingham's
+closest match was a winger, computed from ten features with the entire
+passing, carrying and defending signal absent.
+
+Nothing in the code complained, because nothing in the code was checking.
+
+The rule now: a feature that is mostly empty is a broken feature, and a
+pipeline running on broken features stops rather than guesses.
+"""
+from __future__ import annotations
+
+import logging
+
+import pandas as pd
+
+log = logging.getLogger(__name__)
+
+
+class DataQualityError(RuntimeError):
+    """Raised when the input data is too incomplete to model."""
+
+
+def fill_report(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
+    """Per-feature fill rate, worst first."""
+    rows = []
+    for col in feature_cols:
+        if col not in df.columns:
+            rows.append({"feature": col, "present": False, "fill_rate": 0.0})
+        else:
+            rows.append(
+                {"feature": col, "present": True, "fill_rate": float(df[col].notna().mean())}
+            )
+    return pd.DataFrame(rows).sort_values("fill_rate").reset_index(drop=True)
+
+
+def validate(
+    df: pd.DataFrame,
+    feature_cols: list[str],
+    min_fill: float = 0.5,
+    max_broken_share: float = 0.2,
+    label: str = "dataset",
+    strict: bool = True,
+) -> pd.DataFrame:
+    """Check that the features we intend to model on actually contain data.
+
+    Parameters
+    ----------
+    min_fill
+        A feature must be non-null for at least this share of rows.
+    max_broken_share
+        If more than this share of features fail, the dataset is unusable
+        and we stop. A couple of missing columns is a gap; half of them
+        missing means the source changed underneath us.
+    strict
+        Raise on failure. Set False to warn and continue (useful when
+        deliberately exploring a new source).
+    """
+    report = fill_report(df, feature_cols)
+    broken = report[report["fill_rate"] < min_fill]
+    share = len(broken) / max(len(report), 1)
+
+    if broken.empty:
+        log.info("[quality] %s: all %d features present", label, len(report))
+        return report
+
+    lines = [
+        f"[quality] {label}: {len(broken)}/{len(report)} features below "
+        f"{min_fill:.0%} fill ({share:.0%} of the feature set)"
+    ]
+    for _, r in broken.head(15).iterrows():
+        state = "MISSING COLUMN" if not r["present"] else f"{r['fill_rate']:.1%} filled"
+        lines.append(f"    {r['feature']:<40} {state}")
+    if len(broken) > 15:
+        lines.append(f"    ... and {len(broken) - 15} more")
+    message = "\n".join(lines)
+
+    if share > max_broken_share and strict:
+        raise DataQualityError(
+            message
+            + "\n\nThis usually means the data source changed, not that the code "
+              "broke. Check whether the provider still publishes these fields "
+              "before adjusting thresholds."
+        )
+    log.warning(message)
+    return report
