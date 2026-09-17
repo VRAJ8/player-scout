@@ -51,6 +51,11 @@ def ingest_league_season(
     log.info("fetching fixture list (once) ...")
     sched = ws.read_schedule().reset_index()
     game_ids = [int(g) for g in sched["game_id"].dropna().unique()]
+    # Keep kickoff times: the rolling window needs real chronology, and
+    # game_id order is only approximately chronological.
+    dates = {}
+    if "start_time" in sched.columns:
+        dates = dict(zip(sched["game_id"].astype("Int64"), sched["start_time"]))
     if limit:
         game_ids = game_ids[:limit]
 
@@ -90,6 +95,7 @@ def ingest_league_season(
             df["game_id"] = gid
             df["league"] = league
             df["season"] = season
+            df["date"] = dates.get(gid)
             df.to_parquet(cached, index=False)
             frames.append(df)
             built += 1
