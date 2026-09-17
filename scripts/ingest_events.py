@@ -40,12 +40,13 @@ def _raw_json_paths(ws) -> dict[int, Path]:
 
 
 def ingest_league_season(
-    league: str, season: str, limit: int | None = None, batch: int = 25
+    league: str, season: str, limit: int | None = None, batch: int = 25,
+    headless: bool = True,
 ) -> pd.DataFrame:
     agg_dir = DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
     agg_dir.mkdir(parents=True, exist_ok=True)
 
-    ws = sd.WhoScored(leagues=[league], seasons=season)
+    ws = sd.WhoScored(leagues=[league], seasons=season, headless=headless)
 
     # One schedule fetch. Everything after this uses force_cache.
     log.info("fetching fixture list (once) ...")
@@ -114,6 +115,13 @@ def main() -> None:
     ap.add_argument("--league", help="one league; default is all configured")
     ap.add_argument("--limit", type=int, help="first N matches per league (testing)")
     ap.add_argument("--batch", type=int, default=25)
+    ap.add_argument(
+        "--no-headless", dest="headless", action="store_false",
+        help="show the Chrome window. Headless keeps it off your screen, but "
+             "soccerdata cannot solve a captcha headless — if a run stalls, "
+             "rerun with this flag to see what it is asking for.",
+    )
+    ap.set_defaults(headless=True)
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -123,7 +131,8 @@ def main() -> None:
     for league in leagues:
         print(f"\n########## {league} {args.season} ##########")
         try:
-            df = ingest_league_season(league, args.season, args.limit, args.batch)
+            df = ingest_league_season(league, args.season, args.limit,
+                                      args.batch, headless=args.headless)
         except Exception as exc:
             print(f"!! {league} failed: {exc}")
             continue
