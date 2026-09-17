@@ -21,15 +21,14 @@ from scout.config import DATA_PROCESSED, DATA_RAW
 
 log = logging.getLogger(__name__)
 
-# Understat's league keys differ from FBref's.
-UNDERSTAT_LEAGUES = {
-    "ENG-Premier League": "Premier League",
-    "ESP-La Liga": "La Liga",
-    "ITA-Serie A": "Serie A",
-    "GER-Bundesliga": "Bundesliga",
-    "FRA-Ligue 1": "Ligue 1",
-    "RUS-Premier League": "RFPL",
-}
+# soccerdata normalises Understat's league keys to the same names FBref uses.
+UNDERSTAT_LEAGUES = [
+    "ENG-Premier League",
+    "ESP-La Liga",
+    "ITA-Serie A",
+    "GER-Bundesliga",
+    "FRA-Ligue 1",
+]
 
 # Counting stats to be converted to per-90 downstream.
 COUNT_STATS = [
@@ -40,7 +39,7 @@ COUNT_STATS = [
 
 def fetch(season: str, leagues: list[str] | None = None, force: bool = False) -> pd.DataFrame:
     """Pull one season of Understat player stats for the given leagues."""
-    leagues = leagues or list(UNDERSTAT_LEAGUES.values())
+    leagues = leagues or list(UNDERSTAT_LEAGUES)
     path = DATA_RAW / f"understat__{season}.parquet"
     if path.exists() and not force:
         log.info("cached understat %s", season)
