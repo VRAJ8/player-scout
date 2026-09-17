@@ -5,14 +5,18 @@
     python scripts/ingest_events.py --season 2526            # full season (slow)
     python scripts/ingest_events.py --season 2627 --league "ENG-Premier League"
 
-Resumable: every match is cached twice -- soccerdata keeps the raw JSON, and
-we keep the aggregated rows. Re-running skips anything already done, so an
-interrupted run costs nothing. Ctrl-C is safe.
+Two things make this bearable:
+
+* The fixture list is fetched ONCE per league-season, not once per match.
+  soccerdata re-scrapes the calendar and all ten fixture pages on every
+  read_events() call unless you pass force_cache, which turned a one-minute
+  job into a fourteen-minute one. We prime the cache, then batch.
+* Everything is cached twice -- soccerdata keeps each match's raw JSON, and
+  we keep the aggregated rows. Re-running skips both. Ctrl-C is safe.
 """
 import argparse
 import logging
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -26,65 +30,84 @@ from scout.source_whoscored import aggregate_match, load_match
 log = logging.getLogger(__name__)
 
 
-def ingest_league_season(league: str, season: str, limit: int | None = None) -> pd.DataFrame:
-    cache_dir = DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
-    cache_dir.mkdir(parents=True, exist_ok=True)
+def _raw_json_paths(ws) -> dict[int, Path]:
+    """Every match JSON soccerdata has already cached, by game id."""
+    out = {}
+    for p in Path(ws.data_dir).rglob("*.json"):
+        if p.stem.isdigit():
+            out[int(p.stem)] = p
+    return out
+
+
+def ingest_league_season(
+    league: str, season: str, limit: int | None = None, batch: int = 25
+) -> pd.DataFrame:
+    agg_dir = DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
+    agg_dir.mkdir(parents=True, exist_ok=True)
 
     ws = sd.WhoScored(leagues=[league], seasons=season)
+
+    # One schedule fetch. Everything after this uses force_cache.
+    log.info("fetching fixture list (once) ...")
     sched = ws.read_schedule().reset_index()
     game_ids = [int(g) for g in sched["game_id"].dropna().unique()]
     if limit:
         game_ids = game_ids[:limit]
-    log.info("%s %s: %d fixtures", league, season, len(game_ids))
 
-    frames, fetched, skipped, failed = [], 0, 0, 0
-    for i, gid in enumerate(game_ids, 1):
-        out = cache_dir / f"{gid}.parquet"
-        if out.exists():
-            frames.append(pd.read_parquet(out))
-            skipped += 1
+    done = {int(p.stem) for p in agg_dir.glob("*.parquet")}
+    todo = [g for g in game_ids if g not in done]
+    log.info("%s %s: %d fixtures, %d already aggregated, %d to fetch",
+             league, season, len(game_ids), len(done), len(todo))
+
+    # Fetch raw events in batches, reusing the cached schedule.
+    for i in range(0, len(todo), batch):
+        chunk = todo[i:i + batch]
+        log.info("  fetching matches %d-%d of %d ...",
+                 i + 1, min(i + batch, len(todo)), len(todo))
+        try:
+            ws.read_events(match_id=chunk, force_cache=True, on_error="skip")
+        except KeyboardInterrupt:
+            log.warning("  interrupted — cached matches are kept")
+            break
+        except Exception as exc:
+            log.warning("  batch failed (%s); continuing", exc)
+
+    # Aggregate whatever JSON we now hold.
+    raws = _raw_json_paths(ws)
+    frames, built, missing = [], 0, 0
+    for gid in game_ids:
+        cached = agg_dir / f"{gid}.parquet"
+        if cached.exists():
+            frames.append(pd.read_parquet(cached))
+            continue
+        path = raws.get(gid)
+        if path is None:
+            missing += 1
             continue
         try:
-            ws.read_events(match_id=gid)  # populates soccerdata's JSON cache
-            raw = _find_raw(ws, gid)
-            if raw is None:
-                failed += 1
-                continue
-            events, players = load_match(raw)
+            events, players = load_match(path)
             df = aggregate_match(events, players)
             df["game_id"] = gid
             df["league"] = league
             df["season"] = season
-            df.to_parquet(out, index=False)
+            df.to_parquet(cached, index=False)
             frames.append(df)
-            fetched += 1
-        except KeyboardInterrupt:
-            log.warning("interrupted — %d matches already cached", fetched + skipped)
-            break
+            built += 1
         except Exception as exc:
-            log.warning("  game %s failed: %s", gid, exc)
-            failed += 1
-        if i % 10 == 0:
-            log.info("  %d/%d (%d new, %d cached, %d failed)",
-                     i, len(game_ids), fetched, skipped, failed)
-        time.sleep(0.5)
+            log.warning("  aggregate failed for %s: %s", gid, exc)
+            missing += 1
 
-    if not frames:
-        return pd.DataFrame()
-    return pd.concat(frames, ignore_index=True)
-
-
-def _find_raw(ws, game_id: int) -> Path | None:
-    """Locate the raw match JSON soccerdata just cached."""
-    hits = list(Path(ws.data_dir).rglob(f"{game_id}.json"))
-    return hits[0] if hits else None
+    log.info("  aggregated %d new, %d cached, %d unavailable",
+             built, len(frames) - built, missing)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", default="2627")
     ap.add_argument("--league", help="one league; default is all configured")
-    ap.add_argument("--limit", type=int, help="first N matches per league (for testing)")
+    ap.add_argument("--limit", type=int, help="first N matches per league (testing)")
+    ap.add_argument("--batch", type=int, default=25)
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -94,23 +117,24 @@ def main() -> None:
     for league in leagues:
         print(f"\n########## {league} {args.season} ##########")
         try:
-            df = ingest_league_season(league, args.season, limit=args.limit)
+            df = ingest_league_season(league, args.season, args.limit, args.batch)
         except Exception as exc:
             print(f"!! {league} failed: {exc}")
             continue
         if not df.empty:
             all_frames.append(df)
-            print(f"  -> {len(df)} player-match rows")
+            print(f"  -> {len(df)} player-match rows from "
+                  f"{df['game_id'].nunique()} matches")
 
     if not all_frames:
         raise SystemExit("nothing ingested")
 
+    combined = pd.concat(all_frames, ignore_index=True)
     out = DATA_PROCESSED / f"player_matches_{args.season}.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
-    combined = pd.concat(all_frames, ignore_index=True)
     combined.to_parquet(out, index=False)
     print(f"\nwrote {len(combined)} player-match rows x {combined.shape[1]} cols -> {out}")
-    print(combined.groupby('league')['game_id'].nunique().to_string())
+    print(combined.groupby("league")["game_id"].nunique().to_string())
 
 
 if __name__ == "__main__":
