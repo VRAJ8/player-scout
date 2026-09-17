@@ -1,0 +1,206 @@
+"""Turn player-match event aggregates into style vectors.
+
+The unit here is a match, not a season, which is what event data buys us.
+A scout asking "who plays like this player" means now -- his last fifteen
+matches -- not his cumulative output since August. Season totals were only
+ever an approximation of that, forced on us by what the old source
+published.
+
+Ordering of operations:
+
+1. Resolve position    -- WhoScored labels substitutes 'Sub', so a player's
+                          role comes from the matches he started.
+2. Take the window     -- most recent N matches per player, by kickoff.
+3. Sum, then rate      -- sum raw counts and minutes across the window and
+                          divide once, so a 12-minute cameo and a 90-minute
+                          start combine correctly. Averaging per-match rates
+                          would weight them equally, which is wrong.
+4. Derive ratios       -- style is proportion, not volume: what share of a
+                          player's touches are in the final third, how much
+                          of his passing goes long, how often he beats a man
+                          when he tries.
+5. Percentile, centre  -- within role group, then centred at zero so cosine
+                          similarity discriminates.
+"""
+from __future__ import annotations
+
+import logging
+
+import numpy as np
+import pandas as pd
+
+log = logging.getLogger(__name__)
+
+# WhoScored position codes -> the role a scout would actually search within.
+ROLE_GROUPS = {
+    "GK": "GK",
+    "DC": "CB",
+    "DL": "FB", "DR": "FB", "DML": "FB", "DMR": "FB",
+    "DMC": "DM",
+    "MC": "CM", "ML": "WM", "MR": "WM",
+    "AMC": "AM",
+    "AML": "W", "AMR": "W",
+    "FW": "ST",
+}
+
+COUNT_COLS = [
+    "passes", "passes_ok", "passes_long", "passes_head", "prog_passes",
+    "passes_final_third", "passes_into_box", "crosses", "through_balls",
+    "key_passes", "shot_assists", "big_chances_created", "set_pieces",
+    "take_ons", "take_ons_won", "dispossessed", "aerials", "aerials_won",
+    "tackles", "tackles_won", "interceptions", "clearances", "blocked_passes",
+    "recoveries", "dribbled_past", "fouls", "fouled", "touches",
+    "touches_def_third", "touches_mid_third", "touches_att_third",
+    "touches_in_box", "shots", "goals",
+]
+
+MEAN_COLS = ["avg_touch_x", "touch_x_spread", "avg_def_action_x", "avg_pass_length"]
+
+FEATURE_SPEC = {
+    "passing_volume": [
+        ("passes_p90", "rate"),
+        ("pass_accuracy", "rate"),
+        ("avg_pass_length", "rate"),
+        ("long_share", "rate"),
+    ],
+    "progression": [
+        ("prog_passes_p90", "rate"),
+        ("passes_final_third_p90", "rate"),
+        ("passes_into_box_p90", "rate"),
+        ("prog_share", "rate"),
+    ],
+    "creation": [
+        ("key_passes_p90", "rate"),
+        ("crosses_p90", "rate"),
+        ("through_balls_p90", "rate"),
+        ("big_chances_created_p90", "rate"),
+        ("shot_assists_p90", "rate"),
+    ],
+    "carrying": [
+        ("take_ons_p90", "rate"),
+        ("take_on_success", "rate"),
+        ("dispossessed_p90", "rate"),
+    ],
+    "shooting": [
+        ("shots_p90", "rate"),
+        ("goals_p90", "rate"),
+        ("touches_in_box_p90", "rate"),
+    ],
+    "defending": [
+        ("tackles_p90", "rate"),
+        ("tackle_success", "rate"),
+        ("interceptions_p90", "rate"),
+        ("clearances_p90", "rate"),
+        ("recoveries_p90", "rate"),
+        ("dribbled_past_p90", "rate"),
+    ],
+    "aerial": [
+        ("aerials_p90", "rate"),
+        ("aerial_success", "rate"),
+        ("passes_head_p90", "rate"),
+    ],
+    "positioning": [
+        ("avg_touch_x", "rate"),
+        ("touch_x_spread", "rate"),
+        ("avg_def_action_x", "rate"),
+        ("touch_share_att", "rate"),
+        ("touch_share_mid", "rate"),
+        ("touch_share_def", "rate"),
+    ],
+    "discipline": [
+        ("fouls_p90", "rate"),
+        ("fouled_p90", "rate"),
+        ("set_pieces_p90", "rate"),
+    ],
+}
+
+
+def bucket_map() -> dict[str, str]:
+    return {c: b for b, spec in FEATURE_SPEC.items() for c, _ in spec}
+
+
+def feature_columns() -> list[str]:
+    return [c for spec in FEATURE_SPEC.values() for c, _ in spec]
+
+
+def resolve_positions(matches: pd.DataFrame) -> pd.Series:
+    """A player's role, from the matches where he actually started.
+
+    WhoScored gives substitutes the position 'Sub', which says nothing about
+    how they play. Take the most common real position instead.
+    """
+    real = matches[matches["position"].notna() & (matches["position"] != "Sub")]
+    modal = real.groupby("player_id")["position"].agg(
+        lambda s: s.value_counts().idxmax()
+    )
+    return modal
+
+
+def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
+    """Most recent `last_n` matches per player, summed."""
+    df = matches.copy()
+
+    order = "date" if "date" in df.columns and df["date"].notna().any() else "game_id"
+    if order == "game_id":
+        log.warning("no kickoff dates — ordering the window by game_id, which is "
+                    "only approximately chronological")
+    df = df.sort_values(["player_id", order])
+    df["_rank"] = df.groupby("player_id").cumcount(ascending=False)
+    window = df[df["_rank"] < last_n]
+
+    present_counts = [c for c in COUNT_COLS if c in window.columns]
+    agg = {c: "sum" for c in present_counts}
+    agg["minutes"] = "sum"
+    for c in MEAN_COLS:
+        if c in window.columns:
+            agg[c] = "mean"
+
+    out = window.groupby("player_id").agg(agg)
+    out["matches_in_window"] = window.groupby("player_id").size()
+
+    meta = (
+        window.sort_values(order)
+        .groupby("player_id")
+        .agg(player=("player", "last"), team=("team", "last"),
+             league=("league", "last"), age=("age", "last"))
+    )
+    out = meta.join(out)
+    out["role"] = resolve_positions(matches).reindex(out.index).map(ROLE_GROUPS)
+    return out.reset_index()
+
+
+def derive(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-90 rates and the proportion features that describe style."""
+    df = df.copy()
+    nineties = (df["minutes"] / 90.0).replace(0, np.nan)
+
+    for col in COUNT_COLS:
+        if col in df.columns:
+            df[f"{col}_p90"] = df[col] / nineties
+
+    def share(a: str, b: str) -> pd.Series:
+        return (df[a] / df[b].replace(0, np.nan)).astype(float)
+
+    df["pass_accuracy"] = share("passes_ok", "passes")
+    df["long_share"] = share("passes_long", "passes")
+    df["prog_share"] = share("prog_passes", "passes")
+    df["take_on_success"] = share("take_ons_won", "take_ons")
+    df["tackle_success"] = share("tackles_won", "tackles")
+    df["aerial_success"] = share("aerials_won", "aerials")
+    df["touch_share_att"] = share("touches_att_third", "touches")
+    df["touch_share_mid"] = share("touches_mid_third", "touches")
+    df["touch_share_def"] = share("touches_def_third", "touches")
+    return df
+
+
+def build(
+    matches: pd.DataFrame, last_n: int = 15, min_minutes: int = 450
+) -> pd.DataFrame:
+    """matches -> one row per player with every modelling feature."""
+    win = rolling_window(matches, last_n=last_n)
+    win = win[win["minutes"] >= min_minutes]
+    win = win[win["role"].notna() & (win["role"] != "GK")]
+    out = derive(win)
+    log.info("window: %d players with >= %d minutes in their last %d matches",
+             len(out), min_minutes, last_n)
+    return out

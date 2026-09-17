@@ -33,9 +33,8 @@ def fill_report(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
         if col not in df.columns:
             rows.append({"feature": col, "present": False, "fill_rate": 0.0})
         else:
-            rows.append(
-                {"feature": col, "present": True, "fill_rate": float(df[col].notna().mean())}
-            )
+            rate = float(df[col].notna().mean()) if len(df) else 0.0
+            rows.append({"feature": col, "present": True, "fill_rate": rate})
     return pd.DataFrame(rows).sort_values("fill_rate").reset_index(drop=True)
 
 
@@ -61,6 +60,20 @@ def validate(
         Raise on failure. Set False to warn and continue (useful when
         deliberately exploring a new source).
     """
+    # An empty frame has a NaN fill rate for every column, and NaN < min_fill
+    # is False -- so without this check the gate reports "all features
+    # present" on a dataset with no rows at all. That is precisely the kind
+    # of silent pass this module exists to prevent.
+    if len(df) == 0:
+        msg = f"[quality] {label}: no rows at all ({len(feature_cols)} features expected)"
+        if strict:
+            raise DataQualityError(
+                msg + "\n\nSomething upstream filtered everything out -- check the "
+                      "minutes threshold and the window size before touching the features."
+            )
+        log.warning(msg)
+        return fill_report(df, feature_cols)
+
     report = fill_report(df, feature_cols)
     broken = report[report["fill_rate"] < min_fill]
     share = len(broken) / max(len(report), 1)
