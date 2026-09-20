@@ -70,8 +70,10 @@ class ScoutIndex:
         if filters.get("exclude_team"):
             out = out[out["team"] != row["team"]]
 
-        cols = [c for c in ["player", "team", "league", "pos", "age", "age_now",
-                            "current_90s", "total_90s", "similarity"] if c in out.columns]
+        cols = [c for c in ["player", "team", "league", "pos", "role", "age",
+                            "age_now", "minutes", "matches_in_window",
+                            "current_90s", "total_90s", "similarity"]
+                if c in out.columns]
         return out[cols].head(n).reset_index(drop=True)
 
     def explain(self, player_a: str, player_b: str, top: int = 8) -> pd.DataFrame:
