@@ -198,9 +198,23 @@ def build(
 ) -> pd.DataFrame:
     """matches -> one row per player with every modelling feature."""
     win = rolling_window(matches, last_n=last_n)
-    win = win[win["minutes"] >= min_minutes]
-    win = win[win["role"].notna() & (win["role"] != "GK")]
+    before = len(win)
+    kept = win[win["minutes"] >= min_minutes]
+
+    if kept.empty and before:
+        # Say what the data actually holds, rather than just that it is empty.
+        mins = win["minutes"]
+        log.error(
+            "no player reaches %d minutes. %d players in the pool; the busiest has "
+            "%.0f minutes across %d matches (median %.0f). You probably have fewer "
+            "matches ingested than you think -- check how far the ingest has got, or "
+            "pass --min-minutes below %.0f to look at what is there.",
+            min_minutes, before, mins.max(),
+            int(win.loc[mins.idxmax(), "matches_in_window"]), mins.median(), mins.max(),
+        )
+
+    win = kept[kept["role"].notna() & (kept["role"] != "GK")]
     out = derive(win)
-    log.info("window: %d players with >= %d minutes in their last %d matches",
-             len(out), min_minutes, last_n)
+    log.info("window: %d of %d players clear %d minutes in their last %d matches",
+             len(out), before, min_minutes, last_n)
     return out

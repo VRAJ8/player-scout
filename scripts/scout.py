@@ -16,6 +16,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scout.pipeline_events import build_index
+from scout.quality import DataQualityError
 
 
 def main() -> None:
@@ -33,7 +34,14 @@ def main() -> None:
         level=logging.WARNING if args.quiet else logging.INFO, format="%(message)s"
     )
 
-    index = build_index(last_n=args.last_n, min_minutes=args.min_minutes)
+    try:
+        index = build_index(last_n=args.last_n, min_minutes=args.min_minutes)
+    except DataQualityError as exc:
+        print(f"\n{exc}\n")
+        raise SystemExit(
+            "Nothing to search yet. If an ingest is still running, wait for it "
+            "to finish — the combined file is only written at the end."
+        )
     results = index.find(args.player, n=args.n, max_age=args.max_age)
 
     pd.set_option("display.width", 170)
