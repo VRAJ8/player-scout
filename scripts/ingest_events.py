@@ -51,6 +51,17 @@ def ingest_league_season(
     # One schedule fetch. Everything after this uses force_cache.
     log.info("fetching fixture list (once) ...")
     sched = ws.read_schedule().reset_index()
+
+    # A season's schedule lists every fixture, including ones not yet played.
+    # Fetching those costs ten seconds each to be told "No events found" --
+    # in September that is ~330 of 380 fixtures per league, hours of nothing.
+    before = len(sched)
+    if "start_time" in sched.columns:
+        kickoff = pd.to_datetime(sched["start_time"], errors="coerce", utc=True)
+        played = kickoff.notna() & (kickoff < pd.Timestamp.now(tz="UTC"))
+        sched = sched[played]
+        log.info("  %d of %d fixtures have been played", len(sched), before)
+
     game_ids = [int(g) for g in sched["game_id"].dropna().unique()]
     # Keep kickoff times: the rolling window needs real chronology, and
     # game_id order is only approximately chronological.

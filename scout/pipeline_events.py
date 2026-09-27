@@ -84,7 +84,7 @@ def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
 def build_index(
     seasons: list[str] | None = None,
     last_n: int = 15,
-    min_minutes: int = 450,
+    min_minutes: int = 270,
     strict: bool = True,
 ) -> ScoutIndex:
     matches = load_matches(seasons)

@@ -24,7 +24,9 @@ def main() -> None:
     ap.add_argument("player")
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--last-n", type=int, default=15, help="matches in the window")
-    ap.add_argument("--min-minutes", type=int, default=450)
+    ap.add_argument("--min-minutes", type=int, default=270,
+                    help="minutes in the window. 270 (~3 matches) suits an early "
+                         "season; raise toward 900 once one has matured.")
     ap.add_argument("--max-age", type=int)
     ap.add_argument("--explain", help="second player, compared trait by trait")
     ap.add_argument("--quiet", action="store_true")
