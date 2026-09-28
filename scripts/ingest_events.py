@@ -30,6 +30,29 @@ from scout.source_whoscored import aggregate_match, load_match
 log = logging.getLogger(__name__)
 
 
+class WhoScored(sd.WhoScored):
+    """WhoScored with a cap on how long one page may take to load.
+
+    Chrome's default page-load timeout is 300 s, and soccerdata tries each
+    page five times, rebuilding the browser in between -- so one page that
+    never finishes can stall a run for twenty minutes. With a cap, a hung
+    load raises, soccerdata restarts the browser, and the retry usually
+    works. soccerdata calls _init_webdriver again after every crash, so
+    overriding it covers the replacement browsers too.
+
+    The name must stay "WhoScored": soccerdata looks up the valid leagues
+    by cls.__name__.
+    """
+
+    page_timeout = 60
+
+    def _init_webdriver(self):
+        driver = super()._init_webdriver()
+        driver.set_page_load_timeout(self.page_timeout)
+        driver.set_script_timeout(self.page_timeout)
+        return driver
+
+
 def _raw_json_paths(ws) -> dict[int, Path]:
     """Every match JSON soccerdata has already cached, by game id."""
     out = {}
@@ -46,7 +69,7 @@ def ingest_league_season(
     agg_dir = DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
     agg_dir.mkdir(parents=True, exist_ok=True)
 
-    ws = sd.WhoScored(leagues=[league], seasons=season, headless=headless)
+    ws = WhoScored(leagues=[league], seasons=season, headless=headless)
 
     # One schedule fetch. Everything after this uses force_cache.
     log.info("fetching fixture list (once) ...")
