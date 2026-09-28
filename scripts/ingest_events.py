@@ -53,6 +53,33 @@ class WhoScored(sd.WhoScored):
         return driver
 
 
+def _agg_dir(league: str, season: str) -> Path:
+    return DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
+
+
+def combine_season(season: str) -> None:
+    """Rebuild the season file from every league's aggregates on disk.
+
+    Built from disk rather than from what this run fetched: a --league run
+    used to overwrite the file with that one league, silently dropping the
+    other four from the index.
+    """
+    frames = [
+        pd.read_parquet(p)
+        for league in LEAGUES
+        for p in sorted(_agg_dir(league, season).glob("*.parquet"))
+    ]
+    if not frames:
+        raise SystemExit(f"no aggregated matches on disk for {season}")
+
+    combined = pd.concat(frames, ignore_index=True)
+    out = DATA_PROCESSED / f"player_matches_{season}.parquet"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    combined.to_parquet(out, index=False)
+    print(f"\nwrote {len(combined)} player-match rows x {combined.shape[1]} cols -> {out}")
+    print(combined.groupby("league")["game_id"].nunique().to_string())
+
+
 def _raw_json_paths(ws) -> dict[int, Path]:
     """Every match JSON soccerdata has already cached, by game id."""
     out = {}
@@ -66,7 +93,7 @@ def ingest_league_season(
     league: str, season: str, limit: int | None = None, batch: int = 25,
     headless: bool = True,
 ) -> pd.DataFrame:
-    agg_dir = DATA_RAW / "events" / f"{league.replace(' ', '_')}__{season}"
+    agg_dir = _agg_dir(league, season)
     agg_dir.mkdir(parents=True, exist_ok=True)
 
     ws = WhoScored(leagues=[league], seasons=season, headless=headless)
@@ -155,13 +182,16 @@ def main() -> None:
              "soccerdata cannot solve a captcha headless — if a run stalls, "
              "rerun with this flag to see what it is asking for.",
     )
+    ap.add_argument(
+        "--combine-only", action="store_true",
+        help="skip scraping; rebuild the season file from aggregates on disk",
+    )
     ap.set_defaults(headless=True)
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    leagues = [args.league] if args.league else list(LEAGUES)
+    leagues = [] if args.combine_only else [args.league] if args.league else list(LEAGUES)
 
-    all_frames = []
     for league in leagues:
         print(f"\n########## {league} {args.season} ##########")
         try:
@@ -171,19 +201,10 @@ def main() -> None:
             print(f"!! {league} failed: {exc}")
             continue
         if not df.empty:
-            all_frames.append(df)
             print(f"  -> {len(df)} player-match rows from "
                   f"{df['game_id'].nunique()} matches")
 
-    if not all_frames:
-        raise SystemExit("nothing ingested")
-
-    combined = pd.concat(all_frames, ignore_index=True)
-    out = DATA_PROCESSED / f"player_matches_{args.season}.parquet"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    combined.to_parquet(out, index=False)
-    print(f"\nwrote {len(combined)} player-match rows x {combined.shape[1]} cols -> {out}")
-    print(combined.groupby("league")["game_id"].nunique().to_string())
+    combine_season(args.season)
 
 
 if __name__ == "__main__":
