@@ -22,6 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
+import seleniumbase as sb
 import soccerdata as sd
 
 from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
@@ -30,24 +31,73 @@ from scout.source_whoscored import aggregate_match, load_match
 log = logging.getLogger(__name__)
 
 
-class WhoScored(sd.WhoScored):
-    """WhoScored with a cap on how long one page may take to load.
+# Ad exchanges a WhoScored match page auctions to. One Serie A page pulled in
+# 480 ad iframes from these, pinned Chrome above 100% CPU and stalled the run
+# for 25 minutes. Match data is inline in WhoScored's own page, so none of
+# these are needed. Each entry also blocks its subdomains.
+AD_HOSTS = [
+    "rubiconproject.com", "onetag-sys.com", "cootlogix.com", "pubmatic.com",
+    "eskimi.com", "tynt.com", "vdo.ai", "openwebmp.com", "nextmillmedia.com",
+    "yellowblue.io", "undertone.com", "openx.net", "seedtag.com", "a-mo.net",
+    "360yield.com", "criteo.com", "kueezrtb.com", "kueez.com",
+    "ads-tinyorbit.com", "presage.io", "ingage.tech", "admanmedia.com",
+    "pixad.com.tr", "syncingbridge.com", "smartadserver.com", "bidswitch.net",
+    "programmaticx.ai", "outbrain.com", "adtarget.com.tr", "adtarget.biz",
+    "admatic.de", "amitydigital.io", "unrulymedia.com", "omnitagjs.com",
+    "gumgum.com", "adkernel.com", "adform.net", "4dex.io", "3lift.com",
+    "sparteo.com", "monetixads.com", "loopme.me", "lijit.com",
+    "doubleclick.net", "casalemedia.com", "1rx.io", "smaato.net",
+    "servenobid.com", "richaudience.com", "opti-digital.com",
+    "minutemedia-prebid.com", "measureadv.com", "marphezis.com",
+    "intentiq.com", "id5-sync.com", "copper6.live", "cadent.com",
+    "aniview.com", "adnxs.com", "pbstck.com", "googlesyndication.com",
+    "amazon-adsystem.com", "adsrvr.org", "taboola.com",
+]
 
-    Chrome's default page-load timeout is 300 s, and soccerdata tries each
-    page five times, rebuilding the browser in between -- so one page that
-    never finishes can stall a run for twenty minutes. With a cap, a hung
-    load raises, soccerdata restarts the browser, and the retry usually
-    works. soccerdata calls _init_webdriver again after every crash, so
-    overriding it covers the replacement browsers too.
+
+class WhoScored(sd.WhoScored):
+    """WhoScored with ad networks blocked and a cap on page-load time.
+
+    Ads: the host-resolver rules make every AD_HOSTS domain fail to resolve,
+    browser-wide. SeleniumBase's own ad blocker is an extension, which
+    headless Chrome can't load.
+
+    Timeout: Chrome's default page-load timeout is 300 s, and soccerdata
+    tries each page five times, rebuilding the browser in between -- so one
+    page that never finishes can stall a run for twenty minutes.
+
+    soccerdata calls _init_webdriver again after every crash, so overriding
+    it covers the replacement browsers too. This replaces soccerdata's
+    version rather than wrapping it, because the resolver rules have to be
+    passed when the browser starts.
 
     The name must stay "WhoScored": soccerdata looks up the valid leagues
     by cls.__name__.
     """
 
     page_timeout = 60
+    block_ads = True
 
     def _init_webdriver(self):
-        driver = super()._init_webdriver()
+        if hasattr(self, "_driver"):
+            self._driver.quit()
+
+        rules = []
+        if self.block_ads:
+            rules += [f"MAP {p} ~NOTFOUND" for h in AD_HOSTS for p in (h, f"*.{h}")]
+        proxy_str = self.proxy()
+        if proxy_str is not None:
+            rules.append("MAP * ~NOTFOUND , EXCLUDE 127.0.0.1")
+
+        driver = sb.Driver(
+            uc=True,
+            headless=self.headless,
+            binary_location=self.path_to_browser,
+            host_resolver_rules=", ".join(rules) or None,
+            proxy=proxy_str,
+        )
+        if self.headers:
+            driver.execute_cdp_cmd("Network.setExtraHTTPHeaders", {"headers": self.headers})
         driver.set_page_load_timeout(self.page_timeout)
         driver.set_script_timeout(self.page_timeout)
         return driver
