@@ -1,61 +1,102 @@
 # player-scout
 
-Give it a player, it finds the ones who play like him.
+**Give it a player, it finds the players who play like him** — across the
+Premier League, La Liga, Serie A, Bundesliga and Ligue 1, on current-season
+data.
 
-A scouting engine that builds a style vector for every player in Europe's
-top leagues from FBref data and searches for nearest neighbours -- the
-same question a recruitment department asks when a starter leaves and
-they need someone who does the same job for less money.
+It's the question a recruitment department asks when a starter leaves: who
+else does the same job? Not who has similar goals and assists, but who
+touches the ball in the same places, passes the same way, carries it the
+same way and defends in the same zones.
+
+```
+$ python scripts/scout.py "Alphonso Davies"
+
+        player        team       league  role  similarity
+        Wesley        Roma      Serie A   FB       0.706
+ Achraf Hakimi         PSG      Ligue 1   FB       0.659
+    Andy Diouf       Inter      Serie A   FB       0.584
+ Carlos Romero  Villarreal      La Liga   FB       0.564
+       Emerson   Marseille      Ligue 1   FB       0.559
+```
+
+More from the same run, early 2026/27:
+
+| Query | Top matches |
+|---|---|
+| Virgil van Dijk | Pau Cubarsí, Dean Huijsen, Renato Veiga |
+| Michael Olise | Francisco Conceição, Vinícius Júnior, Bukayo Saka |
+| Declan Rice | Aleix García, Joshua Kimmich, Granit Xhaka |
+| Erling Haaland | Estéban Lepaul, Alexander Isak, Igor Matanovic |
+
+Nothing in the pipeline knows Davies and Hakimi are both attacking
+full-backs. It works that out from the coordinates of every pass, carry,
+tackle and touch they made.
 
 ## How it works
 
-1. **Ingest** -- pull eight FBref stat tables per league per season, cached
-   to parquet. Three come from `soccerdata`; the other five it no longer
-   serves, so `scout/fbref_extra.py` fetches them directly.
-2. **Normalise** -- derive style ratios (touch share by third, progressive
-   distance per pass, take-ons per touch), per-90 the counting stats,
-   possession-adjust defensive volume, percentile-rank within position
-   group, then centre at zero.
-3. **Blend** -- combine the last three seasons into one current view:
-   recency-weighted, minutes-weighted, and shrunk toward the positional
-   average in proportion to sample size.
-4. **Search** -- cosine nearest neighbours over the resulting vectors, one
-   index per position group.
-5. **Explain** -- surface which traits drive the match and which break it.
-
-## Staying current
-
-The hard part of a live scouting tool is not fetching today's data, it is
-that today's data is thin. Four matchdays into a season a per-90 is noise:
-one good afternoon moves a player thirty percentile points.
-
-So the model never looks at one season in isolation. `scout/blend.py`
-averages across a three-season window, weighting recent seasons higher and
-weighting each season by minutes actually played, then shrinks the result
-toward the position-group average in proportion to total sample. In August
-a player is described mostly by his history; by December his current form
-dominates. There is no switchover date to remember -- the weighting does it.
-
-`scripts/daily_refresh.sh` re-scrapes the current season and rebuilds the
-index. Finished seasons are never re-fetched, so the daily run is short.
-
-```bash
-# install the scheduled job (07:30 daily)
-cp scripts/com.player-scout.daily.plist ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.player-scout.daily.plist
-
-# run it by hand to check
-./scripts/daily_refresh.sh && tail -20 logs/refresh-$(date +%F).log
+```
+WhoScored match events  ->  per-player per-match counts  ->  rolling window
+      ->  per-90 rates + style ratios  ->  quality gate
+      ->  percentile within role  ->  centre  ->  cosine nearest neighbours
 ```
 
-## Why each normalisation step exists
+1. **Ingest.** Pull Opta event streams from WhoScored, one match at a time.
+   Every event carries a type (pass, tackle, take-on, aerial…), an outcome,
+   start and end coordinates, and qualifiers (cross, through ball, long
+   ball, key pass).
+2. **Aggregate.** Turn each match into per-player counts computed from the
+   raw events: progressive passes from the ball's forward gain, passes into
+   the final third and box from end coordinates, touches and defensive
+   actions bucketed by pitch third, average touch position.
+3. **Window.** Take each player's last 15 matches. Sum the counts and
+   minutes, then divide once — so a 12-minute cameo and a full 90 combine
+   correctly instead of counting equally.
+4. **Describe style.** 37 features in nine trait buckets. Most are ratios
+   rather than volumes — share of touches in the final third, share of
+   passes played long, take-on success — because two players can both make
+   60 passes a game and play nothing alike.
+5. **Compare within role.** Players are percentile-ranked against their
+   own role (CB, FB, DM, CM, WM, AM, W, ST), not against everyone.
+6. **Search.** Centre the percentiles at zero, weight each trait bucket
+   equally, and run cosine nearest neighbours per role.
 
-Skip the minutes filter and a striker with 120 minutes and two goals reads
-as prime Haaland. Skip per-90 and you rank by playing time. Skip the
-possession adjustment and every midfielder at a relegation side looks like
-a destroyer, because they spend the whole match chasing the ball. Skip
-within-position percentiles and every defender looks alike next to the
-forwards.
+## Design decisions worth explaining
+
+**Computed features, not borrowed ones.** A progressive pass here is defined
+by the coordinates of the pass, not by a provider's table. When a provider
+changes a definition, or disappears, nothing downstream moves.
+
+**Centring before cosine.** Percentiles live in [0, 1], so every raw vector
+points into the same corner of the space and cosine similarity reads ~0.96
+for everyone. Subtracting 0.5 re-centres on the average player, and
+similarity becomes "do these two deviate from average in the same
+directions". Scores went from a 0.956–0.968 band to 0.30–0.72.
+
+**Equal-weight trait buckets.** Passing naturally produces more columns than
+aerial duels. Without weighting, it would dominate by column count alone.
+
+**A quality gate that fails loudly.** `scout/quality.py` checks that every
+feature is actually populated and stops the pipeline if it isn't. That
+exists because of what happened next.
+
+## Why event data: the FBref story
+
+The first version ran on FBref's aggregated player tables. On
+**20 January 2026**, Opta terminated FBref's data agreement and every
+advanced stat — xG, progressive passes, shot-creating actions, passing,
+possession, defending — was removed site-wide.
+
+The pages kept loading. Every row was still there. Every stat cell was
+empty. The scraper returned 574 players per league with no numbers, the
+pipeline filled the gaps with neutral defaults, and it produced confident,
+plausible nonsense: Jude Bellingham's closest match was a winger, computed
+from ten surviving features with the whole passing, carrying and defending
+signal missing.
+
+Nothing complained, because nothing was checking. Two fixes came out of it:
+a quality gate that refuses to model on hollow data, and a move to raw event
+data, which is a better foundation than the tables ever were.
 
 ## Setup
 
@@ -64,36 +105,62 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Use
+## Usage
 
 ```bash
-python scripts/ingest.py                    # every season in the window
-python scripts/ingest.py --current          # today's season only
+# fetch the current season (headless, resumable, skips unplayed fixtures)
+python scripts/ingest_events.py --season 2627
+
+# backfill a full season — ~1,900 matches, a few hours; run it in the background
+caffeinate -s nohup python scripts/ingest_events.py --season 2526 > logs/backfill.log 2>&1 &
+
+# search
 python scripts/scout.py "Michael Olise"
-python scripts/scout.py "Rodri" --n 15 --max-age 23     # age today
-python scripts/scout.py "Rodri" --playing-now           # minutes this season
-python scripts/scout.py "Rodri" --explain "Zubimendi"
+python scripts/scout.py "Declan Rice" --n 15 --max-age 23
+python scripts/scout.py "Rodri" --explain "Martín Zubimendi"
+python scripts/scout.py "Pedri" --min-minutes 450
 ```
 
-Ages appear twice: `age_then` is the player's age during the season the
-numbers come from (the right lens for judging the performance) and
-`age_now` is his age today (what you filter on).
+`--min-minutes` defaults to 270 (about three full matches), which suits an
+early season. Raise it toward 900 once a season has matured.
 
-## Scaling beyond the top 5
+Ingest runs headless by default. If a run ever stalls, re-run with
+`--no-headless` — the scraper can't solve a captcha without a visible browser.
 
-`scout/config.py` holds the league registry. Uncommenting an entry adds
-that competition to the next ingest -- nothing downstream is hardcoded to
-a competition. Each league carries a `strength` multiplier for
-cross-league comparison, since a progressive pass in the Eredivisie is not
-worth what one in the Premier League is.
+## Project structure
+
+```
+scripts/ingest_events.py    fetch WhoScored events -> per-match player rows
+scripts/scout.py            command-line search
+scout/source_whoscored.py   event JSON -> per-player counts
+scout/features_events.py    rolling window, per-90 rates, style ratios, roles
+scout/quality.py            data-quality gate
+scout/pipeline_events.py    percentiles, centring, weighting, index
+scout/similarity.py         nearest-neighbour search and trait-level explain
+scout/source_understat.py   xG / xA per player-season (not yet wired in)
+```
+
+The FBref-era modules (`scout/ingest.py`, `scout/fbref_extra.py`,
+`scout/features.py`, `scout/blend.py`, `scout/pipeline.py`,
+`scripts/ingest.py`) are kept for history. They no longer produce usable
+data.
 
 ## Roadmap
 
-- [ ] Finer role taxonomy via clustering (ball-playing CB, inverted FB, ...)
-- [ ] Quality dimension -- style matching alone finds Rodri's stylistic
-      twin in the Bundesliga relegation zone, which is half of what you want
-- [ ] Age-curve aware search -- who is this player's younger version
+- [ ] Backfill 2025/26 so the rolling window spans the season boundary
+- [ ] Treat "never attempted" separately from "attempted and failed" in success ratios
+- [ ] Join Understat xG / xA per player
+- [ ] Ingest hardening: concurrency, retries with backoff, monitoring
+- [ ] FastAPI service over the index, React front end
+- [ ] Finer role taxonomy via clustering (ball-playing CB, inverted full-back…)
 - [ ] Comparable-transfer valuation: price a player off what his nearest
       neighbours actually sold for
-- [ ] FastAPI service + React front end
-- [ ] Natural-language queries ("left-footed CB under 23 who progresses like Gvardiol")
+- [ ] More leagues — the pipeline is league-agnostic
+
+## Data
+
+Event data comes from WhoScored via the
+[`soccerdata`](https://github.com/probberechts/soccerdata) library. It is an
+unofficial source, used here for a personal, non-commercial project. Raw and
+processed data are gitignored and not redistributed; run the ingest to
+fetch your own copy.
