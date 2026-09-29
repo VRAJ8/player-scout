@@ -27,15 +27,28 @@ class DataQualityError(RuntimeError):
 
 
 def fill_report(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
-    """Per-feature fill rate, worst first."""
+    """Per-feature fill rate and distinct-value count, worst first."""
     rows = []
     for col in feature_cols:
         if col not in df.columns:
-            rows.append({"feature": col, "present": False, "fill_rate": 0.0})
+            rows.append({"feature": col, "present": False, "fill_rate": 0.0, "distinct": 0})
         else:
             rate = float(df[col].notna().mean()) if len(df) else 0.0
-            rows.append({"feature": col, "present": True, "fill_rate": rate})
+            rows.append({"feature": col, "present": True, "fill_rate": rate,
+                         "distinct": int(df[col].nunique(dropna=True))})
     return pd.DataFrame(rows).sort_values("fill_rate").reset_index(drop=True)
+
+
+def constant_features(report: pd.DataFrame, min_fill: float) -> pd.DataFrame:
+    """Features that are filled in but hold one value for every player.
+
+    Fill rate can't see these: through_balls was 100% filled and 0 for every
+    player in both seasons, because the parser looked for Opta's qualifier
+    "ThroughBall" and the data spells it "Throughball". A column with no
+    variation carries no signal, so it is a bug, never a gap.
+    """
+    return report[report["present"] & (report["fill_rate"] >= min_fill)
+                  & (report["distinct"] <= 1)]
 
 
 def validate(
@@ -75,6 +88,21 @@ def validate(
         return fill_report(df, feature_cols)
 
     report = fill_report(df, feature_cols)
+
+    # One constant feature is enough to stop: unlike a sparse column, it is
+    # never the source thinning out -- it is our parsing, and it silently
+    # removes a dimension from every similarity score.
+    constant = constant_features(report, min_fill)
+    if not constant.empty:
+        msg = (f"[quality] {label}: {len(constant)} feature(s) hold one value "
+               f"for every player: {', '.join(constant['feature'])}")
+        if strict:
+            raise DataQualityError(
+                msg + "\n\nCheck the event parser for these (e.g. an Opta "
+                      "qualifier name that doesn't match the data)."
+            )
+        log.warning(msg)
+
     broken = report[report["fill_rate"] < min_fill]
     share = len(broken) / max(len(report), 1)
 
