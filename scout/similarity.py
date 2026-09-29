@@ -32,11 +32,8 @@ class ScoutIndex:
             self._models[group] = model
             self._index_by_group[group] = sub.index.to_numpy()
 
-    def find(self, player: str, n: int = 10, **filters) -> pd.DataFrame:
-        """Return the n most similar players to `player`.
-
-        Optional filters: max_age, min_age, leagues (list), exclude_team (bool).
-        """
+    def lookup(self, player: str) -> pd.Series:
+        """A player's row: exact name first, then substring."""
         matches = self.frame[self.frame["player"].str.lower() == player.lower()]
         if matches.empty:
             matches = self.frame[
@@ -44,8 +41,14 @@ class ScoutIndex:
             ]
         if matches.empty:
             raise KeyError(f"player not found: {player!r}")
+        return matches.iloc[0]
 
-        row = matches.iloc[0]
+    def find(self, player: str, n: int = 10, **filters) -> pd.DataFrame:
+        """Return the n most similar players to `player`.
+
+        Optional filters: max_age, min_age, leagues (list), exclude_team (bool).
+        """
+        row = self.lookup(player)
         group = row["position_group"]
         model = self._models[group]
         group_idx = self._index_by_group[group]
@@ -72,7 +75,8 @@ class ScoutIndex:
 
         cols = [c for c in ["player", "team", "league", "pos", "role", "age",
                             "age_now", "minutes", "matches_in_window",
-                            "current_90s", "total_90s", "similarity"]
+                            "current_90s", "total_90s", "similarity",
+                            "sp_90", "sp_ch100", "sp_pct"]
                 if c in out.columns]
         return out[cols].head(n).reset_index(drop=True)
 
@@ -82,13 +86,7 @@ class ScoutIndex:
         This is what turns a similarity score into something a scout will
         actually read.
         """
-        def _row(name):
-            m = self.frame[self.frame["player"].str.contains(name, case=False, na=False)]
-            if m.empty:
-                raise KeyError(name)
-            return m.iloc[0]
-
-        a, b = _row(player_a), _row(player_b)
+        a, b = self.lookup(player_a), self.lookup(player_b)
         diff = pd.DataFrame({
             "feature": self.feature_cols,
             player_a: [a[c] for c in self.feature_cols],

@@ -73,6 +73,7 @@ def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "q_freekick": "FreekickTaken" in q,
                 "q_throwin": "ThrowIn" in q,
                 "q_goalkick": "GoalKick" in q,
+                "q_directfk": "DirectFreekick" in q,
                 "q_head": "Head" in q or "HeadPass" in q,
                 "length": pd.to_numeric(q.get("Length"), errors="coerce"),
             }
@@ -126,6 +127,9 @@ def aggregate_match(events: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame
     # his duty four times over.
     dead = ev["q_corner"] | ev["q_freekick"] | ev["q_throwin"] | ev["q_goalkick"]
     open_pass = is_pass & ~dead
+    # Deliveries, not restarts: 88% of free-kick passes are taken in a team's
+    # own or middle third, which only says who restarts after a foul.
+    delivery = is_pass & (ev["q_corner"] | (ev["q_freekick"] & (ev["x"] >= ATT_THIRD)))
 
     forward_gain = ev["end_x"] - ev["x"]
     ends_in_box = ev.apply(
@@ -152,9 +156,12 @@ def aggregate_match(events: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame
         "key_passes": open_pass & ev["q_keypass"],
         "shot_assists": open_pass & ev["q_shotassist"],
         "big_chances_created": ev["q_bigchance_created"] & ~dead,
-        # Deliveries, not restarts: 88% of free-kick passes are taken in a
-        # team's own or middle third, which only says who restarts after a foul.
-        "set_pieces": is_pass & (ev["q_corner"] | (ev["q_freekick"] & (ev["x"] >= ATT_THIRD))),
+        # --- set pieces: not style features, see scout/set_pieces.py ---
+        "set_pieces": delivery,
+        "sp_chances": delivery & ev["q_keypass"],
+        "sp_big_chances": delivery & ev["q_bigchance_created"],
+        "fk_shots": ev["is_shot"] & ev["q_directfk"],
+        "fk_goals": ev["is_goal"] & ev["q_directfk"],
         # --- carrying / duels ---
         "take_ons": ev["type"].eq("TakeOn"),
         "take_ons_won": ev["type"].eq("TakeOn") & ok,

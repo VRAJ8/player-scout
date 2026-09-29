@@ -18,6 +18,7 @@ import pandas as pd
 from scout.config import DATA_PROCESSED
 from scout.features_events import bucket_map, build, feature_columns
 from scout.quality import validate
+from scout.set_pieces import profile as set_piece_profile
 from scout.similarity import ScoutIndex
 
 log = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
     )
     weighted = centred.mul(weights, axis=1)
 
-    meta_cols = [c for c in ("player", "team", "league", "role", "age",
+    meta_cols = [c for c in ("player_id", "player", "team", "league", "role", "age",
                              "minutes", "matches_in_window") if c in df.columns]
     out = pd.concat(
         [df[meta_cols].reset_index(drop=True), weighted.reset_index(drop=True)], axis=1
@@ -99,6 +100,11 @@ def build_index(
     validate(players, fc, min_fill=0.5, label="event features", strict=strict)
 
     styled = style_frame(players, fc)
+    # Carried alongside for display and filtering, never part of the vector.
+    # join drops attrs, and ScoutIndex reads feature_cols from them.
+    attrs = styled.attrs
+    styled = styled.join(set_piece_profile(matches, strict=strict), on="player_id")
+    styled.attrs = attrs
     log.info("index: %d players across %d roles",
              len(styled), styled["role"].nunique())
     return ScoutIndex(styled)

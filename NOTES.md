@@ -30,6 +30,7 @@ scout/features_events.py   rolling last-N-matches window -> per-90 + ratios
 scout/quality.py           fails loudly if features are empty/hollow
 scout/pipeline_events.py   percentile within role -> centre -> weight -> index
 scout/similarity.py        cosine nearest neighbours, one index per role
+scout/set_pieces.py        set-piece duty + quality, shown beside results
 scripts/scout.py           CLI
 ```
 
@@ -46,6 +47,12 @@ scripts/scout.py           CLI
   key passes, shot assists, big chances) are open play only; `set_pieces`
   counts deliveries (corners + attacking-third free kicks) but is not a
   feature, since who takes them is the coach's call.
+- Set pieces come back as a separate profile (`scout/set_pieces.py`), over
+  every loaded match rather than the 15-match window: deliveries per 90
+  (duty) and chances per 100 deliveries (quality, shrunk by 100
+  pseudo-deliveries, rated from 30+ deliveries). Duty and quality come
+  apart: Kimmich takes 4.3 per 90 and rates 1st percentile. Big chances and
+  direct free kicks are too thin to rate; shown as counts.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -64,6 +71,7 @@ python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser c
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
+python scripts/scout.py "Declan Rice" --set-pieces      # of his 30 closest, top-30% deliverers
 ```
 
 Long runs: one league per process, detached, with the watchdog alongside:
@@ -118,6 +126,9 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
   passes -14%); both seasons re-aggregated. Set-piece takers no longer
   cluster by duty: Rice's top 10 went from 6 heavy takers to 3, De Bruyne's
   from 8 to 5.
+- Set-piece counts (sp_chances, sp_big_chances, fk_shots, fk_goals) added
+  29 Sept 2026; both seasons re-aggregated. Data from before that fails the
+  profile with a re-aggregate hint.
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
