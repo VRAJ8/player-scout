@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pandas as pd
 import seleniumbase as sb
 import soccerdata as sd
+from soccerdata.whoscored import WHOSCORED_DATADIR
 
 from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
 from scout.source_whoscored import aggregate_match, load_match
@@ -128,6 +129,44 @@ def combine_season(season: str) -> None:
     combined.to_parquet(out, index=False)
     print(f"\nwrote {len(combined)} player-match rows x {combined.shape[1]} cols -> {out}")
     print(combined.groupby("league")["game_id"].nunique().to_string())
+
+
+def reaggregate_season(season: str) -> None:
+    """Rebuild every existing aggregate from soccerdata's cached match JSON.
+
+    For when the event parser changes: the ingest only builds aggregates that
+    don't exist yet, and it opens a browser and fetches fixture lists first.
+    This touches neither. league/season/date are carried over from the old
+    aggregate, since the kickoff time came from the schedule, not the JSON.
+    """
+    for league in LEAGUES:
+        raw_dir = WHOSCORED_DATADIR / "events" / f"{league}_{season}"
+        paths = sorted(_agg_dir(league, season).glob("*.parquet"))
+        rebuilt, failed = 0, []
+        for cached in paths:
+            gid = int(cached.stem)
+            raw = raw_dir / f"{gid}.json"
+            if not raw.exists():
+                failed.append(f"{gid} (no cached JSON)")
+                continue
+            try:
+                meta = pd.read_parquet(cached).iloc[0]
+                events, players = load_match(raw)
+                df = aggregate_match(events, players)
+                df["game_id"] = gid
+                df["league"] = meta["league"]
+                df["season"] = meta["season"]
+                # The earliest aggregates predate the date column; keep them
+                # dateless rather than invent one.
+                df["date"] = meta.get("date")
+                df.to_parquet(cached, index=False)
+                rebuilt += 1
+            except Exception as exc:
+                failed.append(f"{gid} ({str(exc).splitlines()[0][:120]})")
+        if paths:
+            print(f"{league} {season}: re-aggregated {rebuilt} of {len(paths)}")
+        for f in failed:
+            print(f"  !! kept old aggregate for {f}")
 
 
 def _raw_json_paths(ws) -> dict[int, Path]:
@@ -236,11 +275,19 @@ def main() -> None:
         "--combine-only", action="store_true",
         help="skip scraping; rebuild the season file from aggregates on disk",
     )
+    ap.add_argument(
+        "--reaggregate", action="store_true",
+        help="skip scraping; rebuild every existing aggregate from cached match "
+             "JSON (after an event-parser change), then the season file",
+    )
     ap.set_defaults(headless=True)
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    leagues = [] if args.combine_only else [args.league] if args.league else list(LEAGUES)
+    if args.reaggregate:
+        reaggregate_season(args.season)
+    offline = args.combine_only or args.reaggregate
+    leagues = [] if offline else [args.league] if args.league else list(LEAGUES)
 
     for league in leagues:
         print(f"\n########## {league} {args.season} ##########")

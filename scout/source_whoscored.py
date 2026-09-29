@@ -65,7 +65,7 @@ def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "is_goal": bool(e.get("isGoal")),
                 "q_cross": "Cross" in q,
                 "q_longball": "Longball" in q,
-                "q_throughball": "ThroughBall" in q,
+                "q_throughball": "Throughball" in q,  # Opta's casing, not ThroughBall
                 "q_keypass": "KeyPass" in q,
                 "q_shotassist": "ShotAssist" in q,
                 "q_bigchance_created": "BigChanceCreated" in q,
