@@ -85,10 +85,12 @@ def build_index(
     seasons: list[str] | None = None,
     last_n: int = 15,
     min_minutes: int = 270,
+    min_starts: int = 5,
     strict: bool = True,
 ) -> ScoutIndex:
     matches = load_matches(seasons)
-    players = build(matches, last_n=last_n, min_minutes=min_minutes)
+    players = build(matches, last_n=last_n, min_minutes=min_minutes,
+                    min_starts=min_starts)
 
     fc = [c for c in feature_columns() if c in players.columns]
     validate(players, fc, min_fill=0.5, label="event features", strict=strict)
