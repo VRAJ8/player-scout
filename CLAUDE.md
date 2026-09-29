@@ -46,32 +46,64 @@ scripts/scout.py           CLI
 ```bash
 source .venv/bin/activate
 python scripts/ingest_events.py --season 2627           # current season, ~15 min
-python scripts/ingest_events.py --season 2526           # full backfill, ~5–6 h
+python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one league, ~1 h
+python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
+python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
 ```
 
-Long runs: `caffeinate -s nohup python scripts/ingest_events.py --season 2526 > logs/backfill.log 2>&1 &`
+Long runs: one league per process, detached, with the watchdog alongside:
+
+```bash
+caffeinate -s nohup python scripts/ingest_events.py --season 2526 --league "ESP-La Liga" > logs/backfill_esp.log 2>&1 &
+nohup scripts/ingest_watchdog.sh > /dev/null 2>&1 &   # actions in logs/watchdog.log
+```
+
+`caffeinate -s` only holds off sleep on mains power. A league's aggregates
+are written only after all its matches are fetched, so progress mid-league is
+`ls ~/soccerdata/data/WhoScored/events/*_2526/ | grep -c json`. Stopping
+mid-league loses nothing: soccerdata re-reads cached JSON on the next run.
 
 Ingest is headless by default (a visible Chrome window steals focus on every
 page load). `--no-headless` only if a run stalls — soccerdata can't solve a
 captcha headless. Ingest skips fixtures whose kickoff hasn't passed, and is
 resumable: raw JSON cached by soccerdata, aggregates in `data/raw/events/`.
+Every run rebuilds `data/processed/player_matches_<season>.parquet` from all
+leagues' aggregates on disk, so a `--league` run never drops the others.
+
+Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
+- Ad networks are blocked via Chrome host-resolver rules (`AD_HOSTS`). Some
+  match pages load 400–700 ad iframes, peg Chrome and hang soccerdata
+  for 25 min to 3 h. Blocking cut the worst page from 168 s to 18 s.
+- 60 s page-load cap on every browser, including crash replacements.
+- The watchdog kills the ingest's own Chrome (never other Chrome windows)
+  if the newest `logs/backfill_*.log` is silent for 5 min; soccerdata
+  treats it as a crash and retries. Some hangs are blank pages, not ads.
+- The WhoScored subclass must stay named `WhoScored`: soccerdata looks up
+  valid leagues by `cls.__name__`.
 
 ## State (late Sept 2026)
 
-- 2026/27: 230 matches ingested across 5 leagues (~4–6 rounds). Eye test
-  passes: Davies -> Hakimi, van Dijk -> Cubarsí/Huijsen, Olise ->
-  Vinícius/Saka, Rice -> Kimmich/Xhaka. Similarity spread 0.30–0.72.
-- 2025/26 backfill: not yet run. Needed before results can be trusted —
-  four matches per player is thin.
+- 2025/26 backfill: done 28 Sept 2026. All 1,752 matches (380 × EPL, La
+  Liga, Serie A; 306 × Bundesliga, Ligue 1), 0 unavailable, 54,336
+  player-match rows. Windows now span the season boundary: 2,118 players
+  clear 270 min in their last 15 matches.
+- 2026/27: 230 matches (~4–6 rounds). 10 early EPL aggregates have no
+  kickoff date (they predate the date column).
+- Eye test after the backfill: Olise -> Yamal/Rodrygo, Davies ->
+  Stanišić/Cancelo. The earlier ones (van Dijk, Rice) need re-checking.
+- `through_balls` was 0 for every player until 28 Sept 2026: the parser
+  looked for Opta qualifier "ThroughBall", the data says "Throughball".
+  Fixed and both seasons re-aggregated. The quality gate now also fails on
+  any feature that holds one value for every player.
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
 ## Known rough edges / next steps
 
-1. Run the 2025/26 backfill so the window spans the season boundary.
+1. Re-run the eye tests on the full two-season data (van Dijk, Rice, Rodri).
 2. Success ratios (take-on/tackle/aerial success) are NaN when a player never
    attempts the action; currently filled with the role median. Treat
    "never tried" distinctly from "tried and failed".
@@ -80,7 +112,10 @@ resumable: raw JSON cached by soccerdata, aggregates in `data/raw/events/`.
 4. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 5. Wire Understat xG/xA in as a per-player join.
-6. Ingest hardening: concurrency, retries with backoff, basic monitoring.
+6. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
+   Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
+   matches with ads blocked, vs ~1 per 40 without; soccerdata usually
+   recovers, the watchdog covers the rest).
 7. Then the web app: FastAPI over `build_index()`, React front end.
 
 ## Working rules
