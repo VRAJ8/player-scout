@@ -117,8 +117,10 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 2. Success ratios (take-on/tackle/aerial success) are NaN when a player never
    attempts the action; currently filled with the role median. Treat
    "never tried" distinctly from "tried and failed".
-3. Role ties (e.g. 7 DMC vs 6 MC starts) are broken arbitrarily; a player
-   on the DM/CM line can flip between groups as his window moves.
+3. Roles on the DM/CM line hang on one start: Pedri's window is 7 DMC vs
+   6 MC, so he can flip between groups as the window moves (exact ties are
+   broken arbitrarily). WhoScored codes Barcelona's double pivot as DMC, so
+   Pedri and de Jong sit in DM.
 4. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 5. Wire Understat xG/xA in as a per-player join.
