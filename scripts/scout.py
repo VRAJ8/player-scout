@@ -27,6 +27,9 @@ def main() -> None:
     ap.add_argument("--min-minutes", type=int, default=270,
                     help="minutes in the window. 270 (~3 matches) suits an early "
                          "season; raise toward 900 once one has matured.")
+    ap.add_argument("--min-starts", type=int, default=5,
+                    help="starts in the window; keeps out players whose rates "
+                         "come mostly from cameos off the bench")
     ap.add_argument("--max-age", type=int)
     ap.add_argument("--explain", help="second player, compared trait by trait")
     ap.add_argument("--quiet", action="store_true")
@@ -37,7 +40,8 @@ def main() -> None:
     )
 
     try:
-        index = build_index(last_n=args.last_n, min_minutes=args.min_minutes)
+        index = build_index(last_n=args.last_n, min_minutes=args.min_minutes,
+                            min_starts=args.min_starts)
     except DataQualityError as exc:
         print(f"\n{exc}\n")
         raise SystemExit(

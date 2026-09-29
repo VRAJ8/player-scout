@@ -9,7 +9,8 @@ published.
 Ordering of operations:
 
 1. Resolve position    -- WhoScored labels substitutes 'Sub', so a player's
-                          role comes from the matches he started.
+                          role comes from the matches he started, within
+                          the same window the features use.
 2. Take the window     -- most recent N matches per player, by kickoff.
 3. Sum, then rate      -- sum raw counts and minutes across the window and
                           divide once, so a 12-minute cameo and a 90-minute
@@ -165,7 +166,18 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
              league=("league", "last"), age=("age", "last"))
     )
     out = meta.join(out)
-    out["role"] = resolve_positions(matches).reindex(out.index).map(ROLE_GROUPS)
+    out["starts_in_window"] = (
+        (window["position"].notna() & (window["position"] != "Sub"))
+        .groupby(window["player_id"]).sum()
+    )
+
+    # Role from the same matches the features come from. Taken over the
+    # whole history, Rice was a CM (21 MC starts vs 18 DMC over two seasons)
+    # while his window was 12 of 15 at DMC -- so he was compared with CMs,
+    # and Kimmich and Rodri could never appear. Fall back to the whole
+    # history only for a player with no starts in the window.
+    role = resolve_positions(window).combine_first(resolve_positions(matches))
+    out["role"] = role.reindex(out.index).map(ROLE_GROUPS)
     return out.reset_index()
 
 
@@ -194,27 +206,36 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def build(
-    matches: pd.DataFrame, last_n: int = 15, min_minutes: int = 450
+    matches: pd.DataFrame, last_n: int = 15, min_minutes: int = 450,
+    min_starts: int = 5,
 ) -> pd.DataFrame:
-    """matches -> one row per player with every modelling feature."""
+    """matches -> one row per player with every modelling feature.
+
+    min_starts: a minutes floor alone lets in players who mostly come off the
+    bench -- Nahuel Estévez cleared 270 with 466 minutes from 3 starts and 12
+    cameos, and topped Rice's list at 0.71. Per-90 rates from cameos are
+    noisy enough to look like anyone.
+    """
     win = rolling_window(matches, last_n=last_n)
     before = len(win)
-    kept = win[win["minutes"] >= min_minutes]
+    kept = win[(win["minutes"] >= min_minutes) & (win["starts_in_window"] >= min_starts)]
 
     if kept.empty and before:
         # Say what the data actually holds, rather than just that it is empty.
         mins = win["minutes"]
         log.error(
-            "no player reaches %d minutes. %d players in the pool; the busiest has "
-            "%.0f minutes across %d matches (median %.0f). You probably have fewer "
-            "matches ingested than you think -- check how far the ingest has got, or "
-            "pass --min-minutes below %.0f to look at what is there.",
-            min_minutes, before, mins.max(),
-            int(win.loc[mins.idxmax(), "matches_in_window"]), mins.median(), mins.max(),
+            "no player reaches %d minutes and %d starts. %d players in the pool; the "
+            "busiest has %.0f minutes across %d matches (median %.0f), the most "
+            "starts is %d. You probably have fewer matches ingested than you think "
+            "-- check how far the ingest has got, or lower --min-minutes / "
+            "--min-starts to look at what is there.",
+            min_minutes, min_starts, before, mins.max(),
+            int(win.loc[mins.idxmax(), "matches_in_window"]), mins.median(),
+            int(win["starts_in_window"].max()),
         )
 
     win = kept[kept["role"].notna() & (kept["role"] != "GK")]
     out = derive(win)
-    log.info("window: %d of %d players clear %d minutes in their last %d matches",
-             len(out), before, min_minutes, last_n)
+    log.info("window: %d of %d players clear %d minutes and %d starts in their "
+             "last %d matches", len(out), before, min_minutes, min_starts, last_n)
     return out
