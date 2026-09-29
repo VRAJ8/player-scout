@@ -120,8 +120,10 @@ def aggregate_match(events: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame
     ok = ev["outcome"].eq("Successful")
     touch = ev["is_touch"]
 
-    # Open-play passes only: set pieces describe a role, not a passing style,
-    # so they are counted separately rather than polluting pass accuracy.
+    # Open play only: set pieces describe a role, not a passing style, so they
+    # stay out of the passing and creation counts. Crosses were 29% corners
+    # and free kicks, key passes 14%, so a regular taker was credited with
+    # his duty four times over.
     dead = ev["q_corner"] | ev["q_freekick"] | ev["q_throwin"] | ev["q_goalkick"]
     open_pass = is_pass & ~dead
 
@@ -145,12 +147,14 @@ def aggregate_match(events: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame
         "prog_passes": open_pass & ok & (forward_gain >= PROGRESSIVE_GAIN),
         "passes_final_third": open_pass & ok & (ev["x"] < ATT_THIRD) & (ev["end_x"] >= ATT_THIRD),
         "passes_into_box": open_pass & ok & ends_in_box & ~starts_in_box,
-        "crosses": is_pass & ev["q_cross"],
-        "through_balls": is_pass & ev["q_throughball"],
-        "key_passes": is_pass & ev["q_keypass"],
-        "shot_assists": is_pass & ev["q_shotassist"],
-        "big_chances_created": ev["q_bigchance_created"],
-        "set_pieces": is_pass & (ev["q_corner"] | ev["q_freekick"]),
+        "crosses": open_pass & ev["q_cross"],
+        "through_balls": open_pass & ev["q_throughball"],
+        "key_passes": open_pass & ev["q_keypass"],
+        "shot_assists": open_pass & ev["q_shotassist"],
+        "big_chances_created": ev["q_bigchance_created"] & ~dead,
+        # Deliveries, not restarts: 88% of free-kick passes are taken in a
+        # team's own or middle third, which only says who restarts after a foul.
+        "set_pieces": is_pass & (ev["q_corner"] | (ev["q_freekick"] & (ev["x"] >= ATT_THIRD))),
         # --- carrying / duels ---
         "take_ons": ev["type"].eq("TakeOn"),
         "take_ons_won": ev["type"].eq("TakeOn") & ok,
