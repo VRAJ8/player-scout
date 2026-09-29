@@ -49,10 +49,13 @@ def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
 
     ranked = df.groupby("role")[feature_cols].rank(pct=True)
 
-    # A success ratio is NaN when the player never attempted the action --
-    # that is meaningful, not missing. The volume feature already records
-    # that he does not try, so the ratio sits at the role median rather
-    # than being invented.
+    # Nothing should be NaN by now: success ratios are shrunk toward the role
+    # rate rather than left empty when a player never tried. Anything that
+    # still is sits at the role median, and says so.
+    missing = ranked.isna().sum()
+    if missing.any():
+        log.warning("filling NaN with the role median: %s",
+                    missing[missing > 0].to_dict())
     ranked = ranked.fillna(0.5)
 
     centred = ranked - 0.5
