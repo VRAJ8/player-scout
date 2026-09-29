@@ -38,6 +38,9 @@ scripts/scout.py           CLI
   window the features use (whole history only if he has no starts in it).
 - A player needs `--min-minutes` (270) and `--min-starts` (5) in the window.
   Minutes alone let in bench players whose per-90s come from cameos.
+- Success ratios (take-on/tackle/aerial) are shrunk toward the role's rate
+  by 20 pseudo-attempts, so 1 of 1 is not 100% and never-tried is the role
+  rate, not NaN.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -114,9 +117,9 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 1. Set-piece deliveries (corners, free kicks) count as style: set_pieces_p90
    and crosses include them, so set-piece takers cluster (Rice ~
    Ward-Prowse). Consider open-play-only versions.
-2. Success ratios (take-on/tackle/aerial success) are NaN when a player never
-   attempts the action; currently filled with the role median. Treat
-   "never tried" distinctly from "tried and failed".
+2. Tackle success is mostly noise over 15 matches: its spread across players
+   is no wider than chance in 5 of 8 roles (take-on and aerial success do
+   carry signal). Consider dropping it or giving it a longer window.
 3. Roles on the DM/CM line hang on one start: Pedri's window is 7 DMC vs
    6 MC, so he can flip between groups as the window moves (exact ties are
    broken arbitrarily). WhoScored codes Barcelona's double pivot as DMC, so

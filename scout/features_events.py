@@ -19,7 +19,8 @@ Ordering of operations:
 4. Derive ratios       -- style is proportion, not volume: what share of a
                           player's touches are in the final third, how much
                           of his passing goes long, how often he beats a man
-                          when he tries.
+                          when he tries (pulled toward his role's rate when
+                          he has tried only a few times).
 5. Percentile, centre  -- within role group, then centred at zero so cosine
                           similarity discriminates.
 """
@@ -116,6 +117,16 @@ FEATURE_SPEC = {
 }
 
 
+# (won, attempts, feature). Shrunk toward the role's rate by PRIOR_ATTEMPTS
+# pseudo-attempts -- see derive().
+SUCCESS_RATIOS = [
+    ("take_ons_won", "take_ons", "take_on_success"),
+    ("tackles_won", "tackles", "tackle_success"),
+    ("aerials_won", "aerials", "aerial_success"),
+]
+PRIOR_ATTEMPTS = 20
+
+
 def bucket_map() -> dict[str, str]:
     return {c: b for b, spec in FEATURE_SPEC.items() for c, _ in spec}
 
@@ -196,9 +207,20 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
     df["pass_accuracy"] = share("passes_ok", "passes")
     df["long_share"] = share("passes_long", "passes")
     df["prog_share"] = share("prog_passes", "passes")
-    df["take_on_success"] = share("take_ons_won", "take_ons")
-    df["tackle_success"] = share("tackles_won", "tackles")
-    df["aerial_success"] = share("aerials_won", "aerials")
+    # A raw success ratio puts one event at an extreme: 182 players sat at
+    # exactly 0% or 100% take-on success, mostly CBs with 1-4 attempts, while
+    # a player who never tried was NaN and filled downstream. Instead each
+    # player gets PRIOR_ATTEMPTS extra attempts at his role's rate, so never
+    # tried -> the role rate, 0 of 3 -> a little below it, 0 of 30 -> well
+    # below. Estimating the prior strength from the data (beta-binomial,
+    # method of moments) gives 16-270 by role, and tackle success is
+    # indistinguishable from noise in most roles; 20 errs toward keeping
+    # what signal there is.
+    for won, att, name in SUCCESS_RATIOS:
+        pooled = df.groupby("role")[[won, att]].transform("sum")
+        prior = pooled[won] / pooled[att].replace(0, np.nan)
+        df[name] = ((df[won] + PRIOR_ATTEMPTS * prior)
+                    / (df[att] + PRIOR_ATTEMPTS)).astype(float)
     df["touch_share_att"] = share("touches_att_third", "touches")
     df["touch_share_mid"] = share("touches_mid_third", "touches")
     df["touch_share_def"] = share("touches_def_third", "touches")
