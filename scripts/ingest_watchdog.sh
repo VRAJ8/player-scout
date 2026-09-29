@@ -23,7 +23,10 @@ say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 say "started (stall threshold ${STALL}s)"
 
 while :; do
-    py=$(pgrep -f "$PATTERN" | head -1)
+    # Every match, not just the first: a wrapper that launches the ingest
+    # (a shell loop over leagues, say) matches the pattern too, and it has
+    # no Chrome children -- only the Python process does.
+    py=$(pgrep -f "$PATTERN" | tr '\n' ' ')
     if [ -z "$py" ]; then
         idle=$((idle + 60))
         if [ "$idle" -ge 600 ]; then say "no ingest for 10 min; exiting"; exit 0; fi
@@ -35,16 +38,16 @@ while :; do
     if [ -n "$active" ]; then
         age=$(( $(date +%s) - $(stat -f %m "$active") ))
         if [ "$age" -ge "$STALL" ]; then
-            chromes=$(for c in $(pgrep -P "$py"); do
+            chromes=$(for p in $py; do for c in $(pgrep -P "$p"); do
                 ps -o command= -p "$c" | grep -q "Google Chrome" && echo "$c"
-            done)
+            done; done)
             if [ -n "$chromes" ]; then
-                say "$active silent ${age}s; killing Chrome $(echo $chromes) (ingest pid $py)"
+                say "$active silent ${age}s; killing Chrome $(echo $chromes) (ingest pids $py)"
                 kill $chromes
                 sleep "$STALL"      # give soccerdata time to restart and log again
                 continue
             fi
-            say "$active silent ${age}s but ingest $py has no Chrome child; leaving it"
+            say "$active silent ${age}s but ingest pids $py have no Chrome child; leaving it"
         fi
     fi
     sleep 60
