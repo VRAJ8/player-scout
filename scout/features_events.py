@@ -88,9 +88,10 @@ FEATURE_SPEC = {
         ("goals_p90", "rate"),
         ("touches_in_box_p90", "rate"),
     ],
+    # No tackle success: over a 15-match window its spread across players is
+    # no wider than binomial noise in 5 of 8 roles, so it only added noise.
     "defending": [
         ("tackles_p90", "rate"),
-        ("tackle_success", "rate"),
         ("interceptions_p90", "rate"),
         ("clearances_p90", "rate"),
         ("recoveries_p90", "rate"),
@@ -121,7 +122,6 @@ FEATURE_SPEC = {
 # pseudo-attempts -- see derive().
 SUCCESS_RATIOS = [
     ("take_ons_won", "take_ons", "take_on_success"),
-    ("tackles_won", "tackles", "tackle_success"),
     ("aerials_won", "aerials", "aerial_success"),
 ]
 PRIOR_ATTEMPTS = 20
@@ -213,9 +213,8 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
     # player gets PRIOR_ATTEMPTS extra attempts at his role's rate, so never
     # tried -> the role rate, 0 of 3 -> a little below it, 0 of 30 -> well
     # below. Estimating the prior strength from the data (beta-binomial,
-    # method of moments) gives 16-270 by role, and tackle success is
-    # indistinguishable from noise in most roles; 20 errs toward keeping
-    # what signal there is.
+    # method of moments) gives 16-270 by role; 20 errs toward keeping what
+    # signal there is.
     for won, att, name in SUCCESS_RATIOS:
         pooled = df.groupby("role")[[won, att]].transform("sum")
         prior = pooled[won] / pooled[att].replace(0, np.nan)
