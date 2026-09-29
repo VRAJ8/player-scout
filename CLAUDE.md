@@ -42,6 +42,10 @@ scripts/scout.py           CLI
   pseudo-attempts, so 1 of 1 is not 100% and never-tried is the role rate,
   not NaN. Tackle success is not a feature: over 15 matches its spread
   across players is no wider than chance in 5 of 8 roles.
+- Set pieces are kept out of style. Passing and creation counts (crosses,
+  key passes, shot assists, big chances) are open play only; `set_pieces`
+  counts deliveries (corners + attacking-third free kicks) but is not a
+  feature, since who takes them is the coach's call.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -110,26 +114,27 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
   looked for Opta qualifier "ThroughBall", the data says "Throughball".
   Fixed and both seasons re-aggregated. The quality gate now also fails on
   any feature that holds one value for every player.
+- Creation counts made open-play only on 28 Sept 2026 (crosses -29%, key
+  passes -14%); both seasons re-aggregated. Set-piece takers no longer
+  cluster by duty: Rice's top 10 went from 6 heavy takers to 3, De Bruyne's
+  from 8 to 5.
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
 ## Known rough edges / next steps
 
-1. Set-piece deliveries (corners, free kicks) count as style: set_pieces_p90
-   and crosses include them, so set-piece takers cluster (Rice ~
-   Ward-Prowse). Consider open-play-only versions.
-2. Roles on the DM/CM line hang on one start: Pedri's window is 7 DMC vs
+1. Roles on the DM/CM line hang on one start: Pedri's window is 7 DMC vs
    6 MC, so he can flip between groups as the window moves (exact ties are
    broken arbitrarily). WhoScored codes Barcelona's double pivot as DMC, so
    Pedri and de Jong sit in DM.
-3. Leagues have uneven match counts early in a season (La Liga 64 vs
+2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-4. Wire Understat xG/xA in as a per-player join.
-5. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
+3. Wire Understat xG/xA in as a per-player join.
+4. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
    Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
-6. Then the web app: FastAPI over `build_index()`, React front end.
+5. Then the web app: FastAPI over `build_index()`, React front end.
 
 ## Working rules
 

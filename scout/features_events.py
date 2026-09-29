@@ -110,10 +110,11 @@ FEATURE_SPEC = {
         ("touch_share_mid", "rate"),
         ("touch_share_def", "rate"),
     ],
+    # No set_pieces_p90: who takes set pieces is the coach's call and depends
+    # on who else is in the team, so it says nothing about how a player plays.
     "discipline": [
         ("fouls_p90", "rate"),
         ("fouled_p90", "rate"),
-        ("set_pieces_p90", "rate"),
     ],
 }
 
