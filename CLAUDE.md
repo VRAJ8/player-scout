@@ -34,6 +34,10 @@ scripts/scout.py           CLI
 ```
 
 - Roles come from WhoScored positions: CB, FB, DM, CM, WM, AM, W, ST (GK excluded).
+  A player's role is his modal starting position within the same last-N
+  window the features use (whole history only if he has no starts in it).
+- A player needs `--min-minutes` (270) and `--min-starts` (5) in the window.
+  Minutes alone let in bench players whose per-90s come from cameos.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -88,12 +92,16 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 
 - 2025/26 backfill: done 28 Sept 2026. All 1,752 matches (380 × EPL, La
   Liga, Serie A; 306 × Bundesliga, Ligue 1), 0 unavailable, 54,336
-  player-match rows. Windows now span the season boundary: 2,118 players
-  clear 270 min in their last 15 matches.
+  player-match rows. Windows now span the season boundary: 1,815 players
+  clear 270 min and 5 starts in their last 15 matches.
 - 2026/27: 230 matches (~4–6 rounds). 10 early EPL aggregates have no
   kickoff date (they predate the date column).
-- Eye test after the backfill: Olise -> Yamal/Rodrygo, Davies ->
-  Stanišić/Cancelo. The earlier ones (van Dijk, Rice) need re-checking.
+- Eye test on the two-season data, all passing: van Dijk -> Orbán/Rrahmani/
+  Huijsen, Rice -> Moro/Xhaka/Kimmich, Rodri -> Højbjerg/Tielemans/Kimmich/
+  de Jong, Olise -> Yamal/Vinícius/Doku, Davies -> Stanišić/Cancelo/Nuno
+  Mendes. Top similarity 0.69–0.81. Rice only passed after role and
+  starts were taken from the window (see Pipeline).
+- Rodri shows as Barcelona: same player_id as Man City 2025/26, a transfer.
 - `through_balls` was 0 for every player until 28 Sept 2026: the parser
   looked for Opta qualifier "ThroughBall", the data says "Throughball".
   Fixed and both seasons re-aggregated. The quality gate now also fails on
@@ -103,12 +111,14 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 
 ## Known rough edges / next steps
 
-1. Re-run the eye tests on the full two-season data (van Dijk, Rice, Rodri).
+1. Set-piece deliveries (corners, free kicks) count as style: set_pieces_p90
+   and crosses include them, so set-piece takers cluster (Rice ~
+   Ward-Prowse). Consider open-play-only versions.
 2. Success ratios (take-on/tackle/aerial success) are NaN when a player never
    attempts the action; currently filled with the role median. Treat
    "never tried" distinctly from "tried and failed".
-3. Rodri resolves as CM, not DM (modal WhoScored position). Review role
-   resolution once more data exists.
+3. Role ties (e.g. 7 DMC vs 6 MC starts) are broken arbitrarily; a player
+   on the DM/CM line can flip between groups as his window moves.
 4. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 5. Wire Understat xG/xA in as a per-player join.
