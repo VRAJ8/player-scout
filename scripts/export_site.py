@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Export the index as static data for the web app.
+
+    python scripts/export_site.py              # -> web/public/data/*.json
+    python scripts/export_site.py --parity     # + expected answers for every player
+
+The deployed site searches in the browser (web/src/engine), so it needs no
+server. This writes the style vectors, percentiles and summaries it searches,
+plus each player's place on the style map. Derived numbers only. The files
+are gitignored -- `vercel deploy` uploads them from here.
+
+--parity also writes web/.parity/expected.json (scout.search's answers for
+every player, with and without filters); `npm run test:parity --prefix web`
+then checks the TypeScript engine gives the same ones.
+"""
+import argparse
+import json
+import logging
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import numpy as np
+import pandas as pd
+from sklearn.manifold import TSNE
+
+from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, load
+from scout.features_events import build, bucket_map, feature_columns
+from scout.pipeline_events import load_matches
+from scout.site_export import bundle, expected
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+OUT = WEB / "public" / "data"
+
+
+def universe(players: pd.DataFrame) -> dict[int, tuple[float, float]]:
+    """Every player on one 2D map of style.
+
+    From the raw per-90s and ratios standardized across all players -- not the
+    within-role percentiles the search uses, which put each role on its own
+    scale -- so roles form their own regions and hybrids sit between them.
+    Trait groups are weighted equally, as in the search.
+    """
+    fc = [c for c in feature_columns() if c in players.columns]
+    X = players[fc].astype(float)
+    X = ((X - X.mean()) / X.std(ddof=0)).clip(-3, 3).fillna(0.0)
+    buckets = bucket_map()
+    counts = pd.Series([buckets[c] for c in fc]).value_counts()
+    X = X * np.array([np.sqrt(1.0 / counts[buckets[c]]) for c in fc])
+    xy = TSNE(n_components=2, perplexity=35, init="pca", learning_rate="auto",
+              random_state=0).fit_transform(X.to_numpy())
+    xy = (xy - xy.mean(axis=0)) / np.abs(xy - xy.mean(axis=0)).max()
+    return {int(pid): (float(x), float(y)) for pid, (x, y) in zip(players["player_id"], xy)}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--parity", action="store_true",
+                    help="also write scout.search's answers for every player")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.WARNING, format="%(message)s")
+
+    t = time.time()
+    index, meta = load()
+    players = build(load_matches(None), last_n=LAST_N, min_minutes=MIN_MINUTES,
+                    min_starts=MIN_STARTS)
+    data = bundle(index, meta, universe(players))
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, doc in data.items():
+        path = OUT / f"{name}.json"
+        path.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+        print(f"{path.relative_to(WEB.parent)}: {path.stat().st_size / 1e3:.0f} kB")
+    print(f"{len(data['players'])} players, {len(data['vectors'])} style vectors "
+          f"in {time.time() - t:.0f}s")
+
+    if args.parity:
+        ids = [p["player_id"] for p in data["players"]]
+        exp = expected(index, ids)
+        path = WEB / ".parity" / "expected.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(exp, ensure_ascii=False))
+        print(f"{path.relative_to(WEB.parent)}: {len(exp)} expected answers")
+
+
+if __name__ == "__main__":
+    main()

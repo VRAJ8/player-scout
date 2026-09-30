@@ -8,7 +8,7 @@ local vs UTC). Three steps, each checked:
    both sources and two teams in a league share almost none, so an
    Understat team maps to the WhoScored squad it overlaps most. Match days
    were tried first: over a full season they tell teams apart, but five
-   rounds in everyone has played the same weekends and 17 of 20 EPL teams
+   rounds in everyone has played the same weekends and 14 of 20 EPL teams
    mapped to Everton.
 2. Games, by the mapped pair of teams, nearest date within three days (one
    rescheduled Ligue 1 match is dated two days apart). A pair meets at most

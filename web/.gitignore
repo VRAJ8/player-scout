@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# exported site data -- derived from WhoScored/Understat data, never committed
+public/data/
+.parity/
