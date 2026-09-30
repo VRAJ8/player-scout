@@ -41,7 +41,10 @@ scout/quality.py           fails loudly if features are empty/hollow
 scout/pipeline_events.py   percentile within role -> centre -> weight -> index
 scout/similarity.py        cosine nearest neighbours, one index per role
 scout/set_pieces.py        set-piece duty + quality, shown beside results
+scout/search.py            filters (--set-pieces, --level), profiles, comparisons
 scripts/scout.py           CLI
+api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
+web/                       React + TypeScript (Vite) front end
 ```
 
 - Roles come from WhoScored positions: CB, FB, DM, CM, WM, AM, W, ST (GK excluded).
@@ -100,6 +103,9 @@ python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one lea
 python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
 pytest -q                                               # tests, synthetic data, ~1 s
+uvicorn api.main:app --reload                           # API on :8000 (/docs)
+npm run dev --prefix web                                # app on :5173, /api proxied to :8000
+npm run build --prefix web                              # then uvicorn serves the app from /
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
@@ -187,7 +193,22 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
-4. Then the web app: FastAPI over `build_index()`, React front end.
+4. Web app: first version done (search, style profile, similar players with
+   the set-piece and level filters, side-by-side comparison; state in the
+   URL). Next: deploy it -- check WhoScored's and Understat's terms before
+   anything public -- and a way to refresh data without restarting.
+
+## Web app
+
+`api/main.py` builds the index at startup and serves JSON: `/api/players?q=`
+(accent-insensitive name search), `/api/players/{id}` (summary + style
+profile), `/api/players/{id}/similar` (n, max_age, set_pieces, level),
+`/api/compare?a=&b=`, `/api/meta`. Players are addressed by WhoScored
+player_id, not name. The CLI and the API share `scout/search.py`, so they
+give the same answers (the CLI's output was checked byte-for-byte after the
+move). `web/` keeps everything a view depends on in the URL
+(`?player=&vs=&sp=&level=&age=&n=`), so links and back/forward work. Data
+refreshes need an API restart.
 
 ## Tests
 

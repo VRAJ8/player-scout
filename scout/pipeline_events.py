@@ -123,8 +123,11 @@ def build_index(
     min_minutes: int = 270,
     min_starts: int = 5,
     strict: bool = True,
+    matches: pd.DataFrame | None = None,
 ) -> ScoutIndex:
-    matches = load_matches(seasons)
+    """matches: already-loaded player-match rows, e.g. when the caller also
+    needs them (the API reports the latest match); otherwise they're loaded."""
+    matches = load_matches(seasons) if matches is None else matches
     players = build(matches, last_n=last_n, min_minutes=min_minutes,
                     min_starts=min_starts)
 

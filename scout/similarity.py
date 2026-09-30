@@ -32,8 +32,13 @@ class ScoutIndex:
             self._models[group] = model
             self._index_by_group[group] = sub.index.to_numpy()
 
-    def lookup(self, player: str) -> pd.Series:
-        """A player's row: exact name first, then substring."""
+    def lookup(self, player: str | int) -> pd.Series:
+        """A player's row: by player_id, or by name -- exact first, then substring."""
+        if isinstance(player, (int, np.integer)):
+            matches = self.frame[self.frame["player_id"] == player]
+            if matches.empty:
+                raise KeyError(f"player not found: {player!r}")
+            return matches.iloc[0]
         matches = self.frame[self.frame["player"].str.lower() == player.lower()]
         if matches.empty:
             matches = self.frame[
@@ -43,7 +48,7 @@ class ScoutIndex:
             raise KeyError(f"player not found: {player!r}")
         return matches.iloc[0]
 
-    def find(self, player: str, n: int = 10, **filters) -> pd.DataFrame:
+    def find(self, player: str | int, n: int = 10, **filters) -> pd.DataFrame:
         """Return the n most similar players to `player`.
 
         Optional filters: max_age, min_age, leagues (list), exclude_team (bool).
@@ -59,7 +64,11 @@ class ScoutIndex:
 
         out = self.frame.loc[group_idx[idx[0]]].copy()
         out["similarity"] = 1 - dist[0]
-        out = out[out["player"].str.lower() != row["player"].lower()]
+        # By id where there is one: two players can share a name.
+        if "player_id" in out.columns:
+            out = out[out["player_id"] != row["player_id"]]
+        else:
+            out = out[out["player"].str.lower() != row["player"].lower()]
 
         # Age filters apply to age TODAY, not age during the season -- a
         # scout searching "under 23" means now, not two seasons ago.
@@ -73,7 +82,7 @@ class ScoutIndex:
         if filters.get("exclude_team"):
             out = out[out["team"] != row["team"]]
 
-        cols = [c for c in ["player", "team", "league", "pos", "role", "age",
+        cols = [c for c in ["player_id", "player", "team", "league", "pos", "role", "age",
                             "age_now", "minutes", "matches_in_window",
                             "current_90s", "total_90s", "similarity",
                             "npxg90", "xa90", "sp_90", "sp_ch100", "sp_pct"]
