@@ -206,8 +206,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    recovers, the watchdog covers the rest).
 4. Web app: first version done (search, style profile, similar players with
    the set-piece and level filters, side-by-side comparison; state in the
-   URL). Next: deploy it -- check WhoScored's and Understat's terms before
-   anything public -- and a way to refresh data without restarting.
+   URL); it picks up new data without a restart. Next: deploy it -- check
+   WhoScored's and Understat's terms before anything public.
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -220,8 +220,18 @@ profile), `/api/players/{id}/similar` (n, max_age, set_pieces, level),
 player_id, not name. The CLI and the API share `scout/search.py`, so they
 give the same answers (the CLI's output was checked byte-for-byte after the
 move). `web/` keeps everything a view depends on in the URL
-(`?player=&vs=&sp=&level=&age=&n=`), so links and back/forward work. Data
-refreshes need an API restart.
+(`?player=&vs=&sp=&level=&age=&n=`), so links and back/forward work.
+
+No restart after an ingest: every `SCOUT_RELOAD_SECONDS` (default 60, 0 =
+off) the API checks the files it loads (`player_matches_*.parquet`,
+`understat_join_*.parquet`), and when they change rebuilds the index in the
+background and swaps it in. The ingest scripts write those files atomically
+(`scout/files.py`), so a reload never reads half a file. A rebuild that fails
+keeps the last good index serving and shows why in `/api/meta` as
+`reload_error` -- expected between `ingest_events.py` and
+`ingest_understat.py` for the same matches, when Understat coverage is below
+95%; it clears when the join lands. `loaded_at` in `/api/meta` says when the
+index being served was built.
 
 ## Tests
 

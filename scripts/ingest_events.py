@@ -27,6 +27,7 @@ import soccerdata as sd
 from soccerdata.whoscored import WHOSCORED_DATADIR
 
 from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
+from scout.files import write_parquet_atomic
 from scout.source_whoscored import aggregate_match, load_match
 
 log = logging.getLogger(__name__)
@@ -126,7 +127,7 @@ def combine_season(season: str) -> None:
     combined = pd.concat(frames, ignore_index=True)
     out = DATA_PROCESSED / f"player_matches_{season}.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
-    combined.to_parquet(out, index=False)
+    write_parquet_atomic(combined, out)  # the API reloads when this changes
     print(f"\nwrote {len(combined)} player-match rows x {combined.shape[1]} cols -> {out}")
     print(combined.groupby("league")["game_id"].nunique().to_string())
 

@@ -25,6 +25,7 @@ import pandas as pd
 from scout.config import DATA_PROCESSED
 from scout.source_understat import (LEAGUES, RAW_DIR, Client, fetch_match, fixtures,
                                     match_path, match_rows)
+from scout.files import write_parquet_atomic
 from scout.understat_join import join
 
 log = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ def join_season(season: str, us: pd.DataFrame) -> None:
     ws = pd.read_parquet(DATA_PROCESSED / f"player_matches_{season}.parquet")
     out, report = join(ws, us)
     path = DATA_PROCESSED / f"understat_join_{season}.parquet"
-    out.to_parquet(path, index=False)
+    write_parquet_atomic(out, path)  # the API reloads when this changes
 
     m = ws.merge(out[["game_id", "player_id"]].assign(hit=True),
                  on=["game_id", "player_id"], how="left")
