@@ -18,13 +18,23 @@ history but should not be used. Do not try to scrape around it.
 
 **Current source: WhoScored (Opta) event streams via `soccerdata`.** Every
 pass, tackle, take-on, aerial with x/y coordinates. We compute our own
-features from raw events — see `scout/source_whoscored.py`. Understat
-(`scout/source_understat.py`) can add xG/xA per player-season; not yet wired in.
+features from raw events — see `scout/source_whoscored.py`.
+
+**Second source: Understat, for xG/xA** (`scout/source_understat.py`). Per
+match: every shot's xG, its assister, and its situation (open play, corner,
+set piece, direct free kick, penalty). Fetched with plain `requests` from
+two JSON endpoints -- not soccerdata's Understat reader, whose `tls_requests`
+client downloads a native TLS library on first use. Joined to WhoScored
+player-match rows by `scout/understat_join.py`: teams by shared match days
+(names differ), games by team pair within a day (kickoff times differ by
+time zone), players by name within each game and team, then a vote across
+games. EPL 2025/26: 380/380 games, 100% of minutes.
 
 ## Pipeline
 
 ```
 scripts/ingest_events.py   WhoScored -> per-match player aggregates (cached)
+scripts/ingest_understat.py Understat -> per-match xG/xA -> joined to WhoScored
 scout/source_whoscored.py  event JSON -> per-player per-match counts
 scout/features_events.py   rolling last-N-matches window -> per-90 + ratios
 scout/quality.py           fails loudly if features are empty/hollow
@@ -52,7 +62,17 @@ scripts/scout.py           CLI
   (duty) and chances per 100 deliveries (quality, shrunk by 100
   pseudo-deliveries, rated from 30+ deliveries). Duty and quality come
   apart: Kimmich takes 4.3 per 90 and rates 1st percentile. Big chances and
-  direct free kicks are too thin to rate; shown as counts.
+  direct free kicks are too thin to rate; shown as counts. Understat's
+  set-piece xA looks better but is noise (split-half r 0.03); not used.
+- Understat features: npxG/90, npxG per shot (shrunk toward the role by 30
+  shots, from split-half reliability), open-play xA/90. They replace
+  goals_p90 (mostly finishing variance over 15 matches) and
+  shot_assists_p90 (identical to key passes for 99.4% of players -- key
+  passes had been counted twice). Penalties and set-piece xA stay out.
+- Results show npxg90 / xa90 raw beside the similarity: style and level
+  come apart. Kane's closest style match, Griezmann, has 0.37 npxG/90 to
+  Kane's 0.77. The pipeline stops if Understat covers <95% of a season's
+  minutes.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -65,6 +85,7 @@ scripts/scout.py           CLI
 ```bash
 source .venv/bin/activate
 python scripts/ingest_events.py --season 2627           # current season, ~15 min
+python scripts/ingest_understat.py --season 2627        # then xG/xA for the same matches
 python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one league, ~1 h
 python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
@@ -129,6 +150,11 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 - Set-piece counts (sp_chances, sp_big_chances, fk_shots, fk_goals) added
   29 Sept 2026; both seasons re-aggregated. Data from before that fails the
   profile with a re-aggregate hint.
+- Understat fetched 29 Sept 2026: all 1,752 2025/26 matches and 250 of
+  2026/27. Joined 100% of 2025/26 minutes, 99.5% of 2026/27. One 2026/27
+  match (PSG-Rennes, 23 Aug) has another league's roster on Understat; the
+  join skips it. Eye tests on 19 players moved 0-2 names each: xG/xA
+  mostly agree with shots, box touches and key passes (rank corr 0.6-0.84).
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
@@ -140,12 +166,16 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    Pedri and de Jong sit in DM.
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-3. Wire Understat xG/xA in as a per-player join.
-4. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
+3. Take-on and aerial success are under-shrunk. Split-half reliability
+   (odd vs even matches, within role) gives k ~ 71 and ~ 45; the code uses
+   20 (PRIOR_ATTEMPTS). Raise it, then re-run the eye tests.
+4. A level filter to go with the style search, like --set-pieces: e.g. of
+   the 30 closest, only those at Kane's npxG/90 or above.
+5. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
    Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
-5. Then the web app: FastAPI over `build_index()`, React front end.
+6. Then the web app: FastAPI over `build_index()`, React front end.
 
 ## Working rules
 

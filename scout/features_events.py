@@ -58,6 +58,11 @@ COUNT_COLS = [
 
 MEAN_COLS = ["avg_touch_x", "touch_x_spread", "avg_def_action_x", "avg_pass_length"]
 
+# Understat, summed like the counts but rated per 90 of the minutes Understat
+# covers (us_covered), not all minutes -- see pipeline_events.attach_understat.
+# Penalties and set-piece xA stay out, as set pieces do everywhere in style.
+UNDERSTAT_COLS = ["np_xg", "np_shots", "xa_open", "us_covered"]
+
 FEATURE_SPEC = {
     "passing_volume": [
         ("passes_p90", "rate"),
@@ -76,17 +81,24 @@ FEATURE_SPEC = {
         ("crosses_p90", "rate"),
         ("through_balls_p90", "rate"),
         ("big_chances_created_p90", "rate"),
-        ("shot_assists_p90", "rate"),
+        # Opta's ShotAssist and KeyPass counts are identical for 99.4% of
+        # players, so shot_assists_p90 only double-weighted key passes.
+        # Open-play xA replaces it: how good the chances were, not their count.
+        ("xa_open_p90", "rate"),
     ],
     "carrying": [
         ("take_ons_p90", "rate"),
         ("take_on_success", "rate"),
         ("dispossessed_p90", "rate"),
     ],
+    # No goals_p90: over 15 matches goals are mostly finishing variance
+    # (within-role rank correlation with npxG 0.58) and include penalties.
+    # npxG measures the same threat with far less noise.
     "shooting": [
         ("shots_p90", "rate"),
-        ("goals_p90", "rate"),
         ("touches_in_box_p90", "rate"),
+        ("np_xg_p90", "rate"),
+        ("np_xg_per_shot", "rate"),
     ],
     # No tackle success: over a 15-match window its spread across players is
     # no wider than binomial noise in 5 of 8 roles, so it only added noise.
@@ -127,6 +139,11 @@ SUCCESS_RATIOS = [
 ]
 PRIOR_ATTEMPTS = 20
 
+# Average xG per non-penalty shot is shrunk toward the role's by this many
+# shots -- see derive(). Split-half reliability within role (odd vs even
+# matches, both seasons) gives 30 on players with 20+ shots and 31 with 40+.
+PRIOR_SHOTS = 30
+
 
 def bucket_map() -> dict[str, str]:
     return {c: b for b, spec in FEATURE_SPEC.items() for c, _ in spec}
@@ -161,7 +178,7 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
     df["_rank"] = df.groupby("player_id").cumcount(ascending=False)
     window = df[df["_rank"] < last_n]
 
-    present_counts = [c for c in COUNT_COLS if c in window.columns]
+    present_counts = [c for c in COUNT_COLS + UNDERSTAT_COLS if c in window.columns]
     agg = {c: "sum" for c in present_counts}
     agg["minutes"] = "sum"
     for c in MEAN_COLS:
@@ -221,6 +238,16 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
         prior = pooled[won] / pooled[att].replace(0, np.nan)
         df[name] = ((df[won] + PRIOR_ATTEMPTS * prior)
                     / (df[att] + PRIOR_ATTEMPTS)).astype(float)
+    # Understat, per 90 of the minutes it covers.
+    us90 = (df["us_covered"] / 90.0).replace(0, np.nan)
+    df["np_xg_p90"] = df["np_xg"] / us90
+    df["xa_open_p90"] = df["xa_open"] / us90
+    # Shot quality. Two tap-ins are not a profile: shrink toward the role's
+    # average xG per shot by PRIOR_SHOTS shots, like the success ratios.
+    pooled = df.groupby("role")[["np_xg", "np_shots"]].transform("sum")
+    prior = pooled["np_xg"] / pooled["np_shots"].replace(0, np.nan)
+    df["np_xg_per_shot"] = ((df["np_xg"] + PRIOR_SHOTS * prior)
+                            / (df["np_shots"] + PRIOR_SHOTS)).astype(float)
     df["touch_share_att"] = share("touches_att_third", "touches")
     df["touch_share_mid"] = share("touches_mid_third", "touches")
     df["touch_share_def"] = share("touches_def_third", "touches")

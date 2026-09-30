@@ -19,7 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scout.pipeline_events import build_index
 from scout.quality import DataQualityError
 
-SP_KEY = ("\nsp_90: set-piece deliveries per 90 (corners, attacking-third free kicks)  "
+SP_KEY = ("\nnpxg90 / xa90: non-penalty xG and open-play xA per 90 (Understat), "
+          "shown for level; similarity is style\n"
+          "sp_90: set-piece deliveries per 90 (corners, attacking-third free kicks)  "
           "sp_ch100: chances created per 100 deliveries  "
           "sp_pct: percentile of sp_ch100 among takers with 30+ deliveries")
 SP_POOL = 30
