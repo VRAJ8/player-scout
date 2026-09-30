@@ -2,16 +2,21 @@
 
     uvicorn api.main:app --reload            # http://127.0.0.1:8000/docs
 
-The index is built once at startup (about 1.5 s) and held in memory; a
-search is a few milliseconds. Players are addressed by WhoScored player_id,
-not name -- names collide. If web/dist exists (npm run build), the React
-app is served from / as well.
+The index is built at startup (about 1.5 s) and held in memory; a search
+is a few milliseconds. When an ingest rewrites the data it reads, the index
+is rebuilt in the background and swapped in -- no restart (Refresher,
+checked every SCOUT_RELOAD_SECONDS, default 60; 0 turns it off). Players are
+addressed by WhoScored player_id, not name -- names collide. If web/dist
+exists (npm run build), the React app is served from / as well.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
+import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +25,7 @@ import unicodedata
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
+from scout.config import DATA_PROCESSED
 from scout.pipeline_events import build_index, load_matches
 from scout.search import BUCKET_LABELS, compare, percentiles, search, similarity
 from scout.similarity import ScoutIndex
@@ -30,6 +36,7 @@ WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 SUMMARY = ["player_id", "player", "team", "league", "role", "age", "minutes",
            "matches_in_window", "npxg90", "xa90", "sp_90", "sp_ch100", "sp_pct"]
 LAST_N, MIN_MINUTES, MIN_STARTS = 15, 270, 5
+RELOAD_SECONDS = float(os.environ.get("SCOUT_RELOAD_SECONDS", 60))
 
 
 def load() -> tuple[ScoutIndex, dict]:
@@ -47,8 +54,55 @@ def load() -> tuple[ScoutIndex, dict]:
         "latest_match": dates.max().date().isoformat() if dates.notna().any() else None,
         "window": LAST_N, "min_minutes": MIN_MINUTES, "min_starts": MIN_STARTS,
         "features": len(index.feature_cols),
+        "loaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     return index, meta
+
+
+def data_signature(directory: Path = DATA_PROCESSED) -> tuple:
+    """The files load() reads, as (name, size, mtime): changes when an ingest writes."""
+    files = sorted(directory.glob("player_matches_*.parquet")) + \
+        sorted(directory.glob("understat_join_*.parquet"))
+    return tuple((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files)
+
+
+class Refresher:
+    """Keeps state.index current with the data on disk, without a restart.
+
+    A rebuild that fails leaves the last good index serving and records why
+    in meta["reload_error"]. That is expected between a WhoScored ingest and
+    its Understat join: new matches have no xG yet, coverage drops under
+    95% and the pipeline refuses the data. A signature that failed isn't
+    retried until the files change again (the join, usually).
+    """
+
+    def __init__(self, state, loaded: tuple, loader=None, signature=None):
+        self.state = state
+        self.loaded = loaded          # signature of the data being served
+        self.failed = None            # a signature that failed to load
+        self.loader = loader or load
+        self.signature = signature or data_signature
+
+    def check(self) -> bool:
+        """Rebuild if the data changed. True if a new index went live."""
+        sig = self.signature()
+        if sig in (self.loaded, self.failed):
+            return False
+        try:
+            index, meta = self.loader()
+        except Exception as exc:  # keep serving the last good index
+            self.failed = sig
+            first = str(exc).strip().splitlines()[0] if str(exc).strip() else ""
+            self.state.meta = {**self.state.meta,
+                               "reload_error": f"{type(exc).__name__}: {first}"}
+            log.warning("reload failed, still serving the previous index: %s", exc)
+            return False
+        # Handlers read state.index once per request, so each request sees
+        # one index from start to finish.
+        self.state.index, self.state.meta = index, meta
+        self.loaded, self.failed = sig, None
+        log.info("reloaded: %d players, latest match %s", len(index.players), meta.get("latest_match"))
+        return True
 
 
 def _clean(v):
@@ -77,12 +131,24 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if index is None:
-            app.state.index, app.state.meta = load()
-            log.info("index ready: %d players", len(app.state.index.players))
-        else:
+        if index is not None:
             app.state.index, app.state.meta = index, meta or {}
+            yield
+            return
+        signature = data_signature()          # before loading: a write mid-load is caught next check
+        app.state.index, app.state.meta = load()
+        log.info("index ready: %d players", len(app.state.index.players))
+        refresher = Refresher(app.state, loaded=signature)
+
+        async def watch():
+            while True:
+                await asyncio.sleep(RELOAD_SECONDS)
+                await asyncio.to_thread(refresher.check)
+
+        task = asyncio.create_task(watch()) if RELOAD_SECONDS > 0 else None
         yield
+        if task:
+            task.cancel()
 
     app = FastAPI(title="player-scout", lifespan=lifespan)
 
