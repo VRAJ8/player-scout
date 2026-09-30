@@ -99,6 +99,7 @@ python scripts/ingest_understat.py --season 2627        # then xG/xA for the sam
 python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one league, ~1 h
 python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
+pytest -q                                               # tests, synthetic data, ~1 s
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
@@ -187,6 +188,15 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
 4. Then the web app: FastAPI over `build_index()`, React front end.
+
+## Tests
+
+`tests/` builds synthetic rows and match JSON (`tests/builders.py`) -- the real
+data isn't in git -- and CI (`.github/workflows/tests.yml`) runs them on every
+push to main and every PR. Each bug fixed so far has a test that fails if it
+comes back (Throughball casing, set pieces in creation counts, FWL/FWR, role
+flip-flop, key passes counted twice, wrong Understat rosters, ...): all 14
+were checked by reintroducing the bug. Fix a bug, add its test.
 
 ## Working rules
 
