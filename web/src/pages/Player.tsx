@@ -1,0 +1,106 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useCallback, useMemo } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { Reveal, SplitWords } from '../components/fx'
+import { EASE } from '../components/ease'
+import { CompareDrawer, Filters, Profile, Results, Tiles, type FilterState } from '../components/player'
+import { SearchBox } from '../components/SearchBox'
+import { Page } from '../components/shell'
+import { useData, useEngine } from '../data/hooks'
+import { useTitle } from '../components/title'
+import { league, ROLE_NAMES } from '../format'
+
+const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null)
+
+export default function Player() {
+  const { id } = useParams()
+  const [params, setParams] = useSearchParams()
+  const engine = useEngine()
+  const data = useData()
+  const playerId = int(id ?? null)
+  const filters: FilterState = {
+    n: int(params.get('n')) ?? 10,
+    maxAge: int(params.get('age')),
+    setPieces: int(params.get('sp')),
+    level: int(params.get('level')),
+  }
+  const vs = int(params.get('vs'))
+
+  const setFilters = (f: FilterState) => {
+    const next = new URLSearchParams(params)
+    const put = (k: string, v: number | null, dflt?: number) =>
+      v == null || v === dflt ? next.delete(k) : next.set(k, String(v))
+    put('n', f.n, 10); put('age', f.maxAge); put('sp', f.setPieces); put('level', f.level)
+    setParams(next, { replace: true, preventScrollReset: true })
+  }
+  const setVs = useCallback((v: number | null) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (v == null) next.delete('vs')
+      else next.set('vs', String(v))
+      return next
+    }, { preventScrollReset: true })
+  }, [setParams])
+
+  const player = engine && playerId != null ? engine.players.get(playerId) ?? null : null
+  const result = useMemo(
+    () => (engine && player ? engine.search(player.player_id, filters.n, filters) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [engine, player, filters.n, filters.maxAge, filters.setPieces, filters.level],
+  )
+  const other = engine && vs != null ? engine.players.get(vs) ?? null : null
+  useTitle(player ? (other ? `${player.player} vs ${other.player}` : `Players like ${player.player}`) : null)
+
+  if (data.status === 'error') return <Page><div className="wrap"><p className="error">{data.error}</p></div></Page>
+  if (!engine) return <Page><div className="wrap player-skeleton"><div className="skeleton title" /><div className="skeleton block" /></div></Page>
+  if (!player || !result) {
+    return (
+      <Page>
+        <div className="wrap narrow">
+          <h1 className="page-title">No such player in the index.</h1>
+          <p className="muted">He may have played too few minutes or starts in his last 15 matches.</p>
+          <div className="explore-search"><SearchBox /></div>
+        </div>
+      </Page>
+    )
+  }
+
+  return (
+    <Page>
+      <div className="wrap">
+        <header className="player-hero" key={player.player_id}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="crumbs small">
+            <Link to="/explore" className="muted">Explore</Link> <span className="faint">/</span> <span className="muted">{ROLE_NAMES[player.role] ?? player.role}s</span>
+          </motion.div>
+          <h1 className="player-name"><SplitWords text={player.player} stagger={0.05} /></h1>
+          <motion.p className="player-meta" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.7, ease: EASE }}>
+            {player.team} · {league(player.league)} · {ROLE_NAMES[player.role] ?? player.role}
+            {player.roles.length > 1 && <span className="also"> · also {player.roles.slice(1).join(', ')}</span>}
+            {player.age != null && ` · ${player.age}`}
+            <span className="faint"> · {player.minutes?.toLocaleString()} min in his last {player.matches_in_window} matches</span>
+          </motion.p>
+          <div className="player-search"><SearchBox compact placeholder="Scout someone else" /></div>
+        </header>
+
+        <div className="player-grid">
+          <aside className="player-side">
+            <Reveal className="panel">
+              <Tiles p={player} />
+              <h3 className="section-title">Style profile <span className="small">percentile within {player.role}</span></h3>
+              <Profile p={player} key={player.player_id} />
+            </Reveal>
+          </aside>
+          <div className="player-main">
+            <Reveal delay={0.05}><Filters value={filters} onChange={setFilters} /></Reveal>
+            <Reveal delay={0.1}>
+              <Results data={result} roles={player.roles} selected={vs} onCompare={(h) => setVs(h.player_id)} />
+            </Reveal>
+          </div>
+        </div>
+      </div>
+      <AnimatePresence>
+        {other && <CompareDrawer key={other.player_id} a={player} b={other} onClose={() => setVs(null)} />}
+      </AnimatePresence>
+    </Page>
+  )
+}

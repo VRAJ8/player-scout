@@ -113,9 +113,10 @@ python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one lea
 python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
 pytest -q                                               # tests, synthetic data, ~1 s
-uvicorn api.main:app --reload                           # API on :8000 (/docs)
-npm run dev --prefix web                                # app on :5173, /api proxied to :8000
-npm run build --prefix web                              # then uvicorn serves the app from /
+python scripts/export_site.py                           # index -> web/public/data (the site's data)
+npm run dev --prefix web                                # the site on :5173, no API needed
+npm test --prefix web                                   # browser engine vs scout.search
+uvicorn api.main:app --reload                           # JSON API on :8000 (/docs), optional
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
@@ -215,7 +216,19 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 
 ## Web app
 
-`api/main.py` builds the index at startup and serves JSON: `/api/players?q=`
+The site (`web/`) is static and searches in the browser -- see "Portfolio
+site". Routes: `/` landing, `/explore`, `/player/:id` (filters and the
+comparison in the query string: `?sp=&level=&age=&n=&vs=`). Motion: `motion`
+(Framer Motion) for components and page transitions, Lenis smooth scroll,
+GSAP + ScrollTrigger for scroll scenes; all off under prefers-reduced-motion
+(`<MotionConfig reducedMotion="user">`, Lenis skipped). Fonts self-hosted via
+@fontsource (Space Grotesk, Inter). `web/vercel.json` rewrites every path to
+index.html so deep links work. Screenshots of the in-app Browser pane taken
+while it's hidden catch animations mid-way (rAF pauses): check state with JS
+instead.
+
+The JSON API is still there for programmatic use. `api/main.py` builds the
+index at startup and serves JSON: `/api/players?q=`
 (accent-insensitive name search), `/api/players/{id}` (summary + style
 profile), `/api/players/{id}/similar` (n, max_age, set_pieces, level),
 `/api/compare?a=&b=`, `/api/meta`. Players are addressed by WhoScored
