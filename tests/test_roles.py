@@ -61,3 +61,34 @@ def test_wide_forwards_are_wingers():
 def test_unknown_position_code_stops_the_pipeline():
     with pytest.raises(DataQualityError, match="XYZ"):
         role(("MC", 5), ("XYZ", 1))
+
+
+# --- second roles ------------------------------------------------------------
+
+from scout.features_events import role_memberships  # noqa: E402
+
+
+def members(*blocks, primary):
+    df = history(*blocks)
+    return role_memberships(df, 15, pd.Series({1: primary})).loc[1]
+
+
+def test_a_real_share_of_starts_is_a_second_role():
+    # Pedri: 7 DMC and 6 MC in the window.
+    assert members(("MC", 6), ("Sub", 2), ("DMC", 7), primary="DM") == {"DM": 7, "CM": 6}
+
+
+def test_the_odd_start_elsewhere_is_not():
+    # Rice: 12 DMC, 3 MC -- 20% of his starts.
+    assert members(("MC", 3), ("DMC", 12), primary="DM") == {"DM": 12}
+
+
+def test_a_second_role_needs_three_starts():
+    # 2 of 5 starts is 40%, but only two matches.
+    assert members(("Sub", 10), ("MC", 3), ("DMC", 2), primary="CM") == {"CM": 3}
+
+
+def test_main_role_comes_first_even_with_fewer_starts():
+    # Güler: 2 CM starts is his main role (the career tie-break), 3 W and 3 WM.
+    m = members(("MC", 2), ("AMC", 2), ("AML", 3), ("ML", 3), ("Sub", 5), primary="CM")
+    assert list(m) == ["CM", "W", "WM"]

@@ -61,7 +61,7 @@ function Body({ data, onScout }: { data: Comparison; onScout: (id: number) => vo
 
       <div className="compare-summary">
         <Stat label="Similarity" value={data.similarity !== null ? data.similarity.toFixed(2) : dash}
-              detail={data.similarity === null ? 'different roles' : 'style, last 15 matches'} />
+              detail={data.similarity === null ? 'no role in common' : `style, compared as ${data.similarity_role}`} />
         <Stat label="npxG / 90" value={`${num(a.npxg90)} · ${num(b.npxg90)}`} />
         <Stat label="xA / 90" value={`${num(a.xa90)} · ${num(b.xa90)}`} />
         <Stat label="Set pieces" value={`${num(a.sp_ch100, 1)} · ${num(b.sp_ch100, 1)}`}

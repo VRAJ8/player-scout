@@ -154,7 +154,10 @@ export default function App() {
         </main>
       ) : (
         <main className="layout">
-          {current && <PlayerPanel player={current} profile={prof?.profile ?? null} />}
+          {current && (
+            <PlayerPanel player={current} roles={prof?.roles ?? sim?.roles ?? [current.role]}
+                         profile={prof?.profile ?? null} />
+          )}
           <div className="stack">
             <Filters value={view.filters} onChange={(f) => go({ filters: f }, false)} />
             {sim ? (

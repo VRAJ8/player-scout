@@ -18,6 +18,12 @@ export function Results({ data, selected, onCompare, onScout }: Props) {
           Similarity is style over the last 15 matches, within his role.
           {filtered && ` Of his 30 closest: ${data.filters.join(' and ')}.`}
         </p>
+        {data.roles.length > 1 && (
+          <p className="muted small">
+            He plays {data.roles.join(' and ')}: the list mixes matches from each in proportion to his
+            starts. Each similarity is on its own role’s scale.
+          </p>
+        )}
       </header>
 
       {data.empty_reason ? (
@@ -49,7 +55,12 @@ export function Results({ data, selected, onCompare, onScout }: Props) {
                     <button className="link" onClick={(e) => { e.stopPropagation(); onCompare(r) }}>
                       {r.player}
                     </button>
-                    <span className="sub-line">{r.team} · {league(r.league)}</span>
+                    <span className="sub-line">
+                      {r.team} · {league(r.league)}
+                      <span className="role-tag" title={r.as !== r.role ? `A ${r.role}, matched as a ${r.as}` : undefined}>
+                        {r.as !== r.role ? `${r.role} as ${r.as}` : r.role}
+                      </span>
+                    </span>
                   </td>
                   <td className="num">{r.age ?? dash}</td>
                   <td>

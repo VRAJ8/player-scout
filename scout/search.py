@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import numpy as np
 import pandas as pd
 
 from scout.features_events import FEATURE_SPEC, bucket_map
@@ -92,7 +93,7 @@ def search(index: ScoutIndex, player: str | int, n: int = 10, *,
     if results.empty:
         out.empty_reason = _empty_reason(pool, set_pieces, bar)
     if level is not None:
-        peers = index.frame.loc[index.frame["role"] == me["role"], ["npxg90", "xa90"]]
+        peers = index.players.loc[index.players["role"] == me["role"], ["npxg90", "xa90"]]
         median = peers.sum(axis=1).median()
         if xgi(me) < median:
             out.notes.append(f"his npxG+xA per 90 is below the {me['role']} median "
@@ -120,13 +121,34 @@ def percentiles(index: ScoutIndex, player: str | int) -> pd.DataFrame:
     """A player's within-role percentile on every feature, with its bucket."""
     row = index.lookup(player)
     pct = index.frame.attrs["percentiles"]
-    p = pct[pct["player_id"] == row["player_id"]].iloc[0]
+    mine = pct[pct["player_id"] == row["player_id"]]
+    if "is_primary" in mine.columns:
+        mine = mine[mine["is_primary"]]   # percentiles within his main role
+    p = mine.iloc[0]
     buckets = bucket_map()
     return pd.DataFrame([
         {"feature": f, "label": LABELS.get(f, f), "bucket": buckets[f],
          "bucket_label": BUCKET_LABELS.get(buckets[f], buckets[f]), "pct": float(p[f])}
         for spec in FEATURE_SPEC.values() for f, _ in spec if f in index.feature_cols
     ])
+
+
+def similarity(index: ScoutIndex, a: str | int, b: str | int) -> tuple[float | None, str | None]:
+    """Cosine similarity of two players in a role they share, and that role.
+
+    A's main role if B is ranked in it too, else B's main role if A is, else
+    any role they share. (None, None) if they share no role: vectors ranked
+    against different groups aren't comparable.
+    """
+    ra, rb = index.rows(a), index.rows(b)
+    shared = [g for g in ra["position_group"] if g in set(rb["position_group"])]
+    if not shared:
+        return None, None
+    order = [ra["position_group"].iloc[0], rb["position_group"].iloc[0]] + shared
+    group = next(g for g in order if g in shared)
+    va = ra.loc[ra["position_group"] == group, index.feature_cols].iloc[0].to_numpy(dtype=float)
+    vb = rb.loc[rb["position_group"] == group, index.feature_cols].iloc[0].to_numpy(dtype=float)
+    return float(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb))), group
 
 
 def compare(index: ScoutIndex, a: str | int, b: str | int) -> pd.DataFrame:

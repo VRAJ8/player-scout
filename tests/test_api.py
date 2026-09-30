@@ -23,6 +23,10 @@ def client():
     df.insert(0, "player_id", range(100, 100 + len(NAMES)))
     df["team"], df["league"], df["role"], df["age"] = "Team", "L", ROLES, 28
     df["minutes"], df["matches_in_window"] = 900.0, 15
+    # Rodrigo Bentancur plays DM and CB: two rows in the index, one player.
+    df["roles"] = [[r] for r in ROLES]
+    df["role_weights"] = [[1.0]] * len(NAMES)
+    df.at[3, "roles"], df.at[3, "role_weights"] = ["DM", "CB"], [0.6, 0.4]
     styled = style_frame(df, feats)
     extra = pd.DataFrame({
         "player_id": df["player_id"],
@@ -95,3 +99,20 @@ def test_unknown_player_and_bad_params(client):
     assert client.get("/api/players/1/similar").status_code == 404
     assert client.get("/api/players/101/similar?n=99").status_code == 422
     assert client.get("/api/players/101/similar?set_pieces=150").status_code == 422
+
+
+def test_a_hybrid_is_one_player_in_name_search(client):
+    names = [p["player"] for p in client.get("/api/players?q=rod").json()]
+    assert names.count("Rodrigo Bentancur") == 1
+
+
+def test_similar_reports_the_players_roles(client):
+    assert client.get("/api/players/103/similar").json()["roles"] == ["DM", "CB"]
+    assert client.get("/api/players/101/similar").json()["roles"] == ["DM"]
+    assert client.get("/api/players/103").json()["roles"] == ["DM", "CB"]
+
+
+def test_compare_uses_a_shared_role(client):
+    # Bentancur (DM, CB) and van Dijk (CB) share CB.
+    body = client.get("/api/compare?a=107&b=103").json()
+    assert body["similarity"] is not None and body["similarity_role"] == "CB"
