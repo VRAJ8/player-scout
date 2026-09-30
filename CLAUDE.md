@@ -45,8 +45,12 @@ scripts/scout.py           CLI
 ```
 
 - Roles come from WhoScored positions: CB, FB, DM, CM, WM, AM, W, ST (GK excluded).
-  A player's role is his modal starting position within the same last-N
-  window the features use (whole history only if he has no starts in it).
+  A player's role is his most-started role group within the same last-N
+  window the features use. If the top two are within 2 starts, the one he
+  has started most over his whole history wins (then the most recent), so
+  one match can't flip a DM/CM or CB/FB player back and forth. WhoScored's
+  FWL/FWR (wide forwards in a front three) map to W; an unmapped position
+  code stops the pipeline.
 - A player needs `--min-minutes` (270) and `--min-starts` (5) in the window.
   Minutes alone let in bench players whose per-90s come from cameos.
 - Success ratios are shrunk toward the role's rate by pseudo-attempts --
@@ -162,15 +166,20 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
   match (PSG-Rennes, 23 Aug) has another league's roster on Understat; the
   join skips it. Eye tests on 19 players moved 0-2 names each: xG/xA
   mostly agree with shots, box touches and key passes (rank corr 0.6-0.84).
+- Until 29 Sept 2026 WhoScored's FWL/FWR codes had no role: a player whose
+  most common code was one of them silently left the index (34 wingers,
+  incl. Kvaratskhelia, Doué, Gruda). Mapped to W; 1,852 players indexed,
+  up from 1,815.
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
 ## Known rough edges / next steps
 
-1. Roles on the DM/CM line hang on one start: Pedri's window is 7 DMC vs
-   6 MC, so he can flip between groups as the window moves (exact ties are
-   broken arbitrarily). WhoScored codes Barcelona's double pivot as DMC, so
-   Pedri and de Jong sit in DM.
+1. Hybrid players still get one role. 47 of 1,346 players still switch
+   back and forth (Avdullahu DM/CM, Hato CB/FB), and players spread across
+   3-4 roles take their career role (Güler, Foden -> CM). A player who
+   splits his time could sit in both role indexes. WhoScored also codes
+   Barcelona's double pivot as DMC, so Pedri and de Jong sit in DM.
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 3. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
