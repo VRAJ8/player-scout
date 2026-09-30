@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      # The tests build their own synthetic data -- the real data isn't in git,
+      # and the scrapers (soccerdata, seleniumbase) aren't needed.
+      - run: pip install -r requirements-test.txt
+      - run: pytest -q

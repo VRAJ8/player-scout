@@ -1,0 +1,9 @@
+# What the tests import -- not soccerdata or seleniumbase, which only the
+# ingest scripts need. CI installs this.
+pandas>=2.0
+numpy>=1.24
+scipy>=1.11
+scikit-learn>=1.3
+pyarrow>=14.0
+requests>=2.31
+pytest>=8.0

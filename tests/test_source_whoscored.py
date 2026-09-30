@@ -1,0 +1,62 @@
+"""The event parser: qualifier names, open play vs set pieces, minutes."""
+import pytest
+
+from builders import write_ws_match, ws_event, ws_player
+from scout.source_whoscored import aggregate_match, load_match
+
+P1, P2, P3, P4 = 101, 102, 103, 104
+
+
+@pytest.fixture
+def agg(tmp_path):
+    events = [
+        # P1: an open-play cross, a corner that is also a cross and a key pass,
+        # and a through ball.
+        ws_event(P1, 1, "Pass", x=80, y=10, end_x=95, end_y=50, quals=("Cross",)),
+        ws_event(P1, 1, "Pass", x=99, y=1, end_x=94, end_y=50,
+                 quals=("CornerTaken", "Cross", "KeyPass")),
+        ws_event(P1, 1, "Pass", x=60, y=50, end_x=85, end_y=50, quals=("Throughball",)),
+        # P2: a free kick in his own half (a restart), one in the attacking
+        # third (a delivery), and a direct free kick scored.
+        ws_event(P2, 1, "Pass", x=30, y=50, end_x=45, end_y=50, quals=("FreekickTaken",)),
+        ws_event(P2, 1, "Pass", x=75, y=30, end_x=92, end_y=50, quals=("FreekickTaken",)),
+        ws_event(P2, 1, "Goal", x=75, y=50, shot=True, goal=True, quals=("DirectFreekick",)),
+    ]
+    home = [
+        ws_player(P1, "One", "AMR"),
+        ws_player(P2, "Two", "MC", off=60),
+        ws_player(P3, "Three", "Sub", starter=False, on=60),
+        ws_player(P4, "Four", "Sub", starter=False),  # unused substitute
+    ]
+    events_df, players_df = load_match(write_ws_match(tmp_path, events, home))
+    return aggregate_match(events_df, players_df).set_index("player_id")
+
+
+def test_unused_substitute_is_dropped_and_minutes_follow_subs(agg):
+    assert P4 not in agg.index
+    assert agg.loc[P1, "minutes"] == 90
+    assert agg.loc[P2, "minutes"] == 60
+    assert agg.loc[P3, "minutes"] == 30
+
+
+def test_through_ball_uses_optas_casing(agg):
+    # The parser looked for "ThroughBall" until Sept 2026; the data says
+    # "Throughball", and through_balls was 0 for every player.
+    assert agg.loc[P1, "through_balls"] == 1
+
+
+def test_creation_counts_are_open_play_only(agg):
+    assert agg.loc[P1, "crosses"] == 1          # the corner is not a cross
+    assert agg.loc[P1, "key_passes"] == 0       # nor a key pass
+    assert agg.loc[P1, "passes"] == 2           # open-play passes only
+
+
+def test_set_pieces_count_deliveries_not_restarts(agg):
+    assert agg.loc[P1, "set_pieces"] == 1       # the corner
+    assert agg.loc[P2, "set_pieces"] == 1       # the attacking-third free kick only
+    assert agg.loc[P1, "sp_chances"] == 1       # the corner set up a shot
+
+
+def test_direct_free_kicks(agg):
+    assert agg.loc[P2, "fk_shots"] == 1
+    assert agg.loc[P2, "fk_goals"] == 1
