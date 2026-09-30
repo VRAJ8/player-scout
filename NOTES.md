@@ -209,8 +209,9 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    the set-piece and level filters, side-by-side comparison; state in the
    URL); it picks up new data without a restart. Now becoming a public
    portfolio site, static on Vercel (see "Portfolio site" below): 1. data
-   export + browser engine (done), 2. site foundation and motion design,
-   3. player universe and player pages, 4. story landing page, 5. deploy.
+   export + browser engine (done), 2. site foundation and motion design
+   (done), 3. player universe (done) and deeper player pages (radar,
+   neighbour web, touch heatmaps), 4. story landing page, 5. deploy.
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -218,7 +219,9 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 
 The site (`web/`) is static and searches in the browser -- see "Portfolio
 site". Routes: `/` landing, `/explore`, `/player/:id` (filters and the
-comparison in the query string: `?sp=&level=&age=&n=&vs=`). Motion: `motion`
+comparison in the query string: `?sp=&level=&age=&n=&vs=`), `/universe` (every
+player on the style map, `?p=` selects one; `web/src/components/universe/`:
+Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). Motion: `motion`
 (Framer Motion) for components and page transitions, Lenis smooth scroll,
 GSAP + ScrollTrigger for scroll scenes; all off under prefers-reduced-motion
 (`<MotionConfig reducedMotion="user">`, Lenis skipped). Fonts self-hosted via
@@ -256,7 +259,12 @@ to `web/public/data/` (gitignored; `vercel deploy` uploads it):
 position), `vectors.json` (one weighted style vector per player-role row),
 `meta.json`. The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
-own scale -- so roles form regions and hybrids sit between them.
+own scale -- so roles form regions and hybrids sit between them. It lays
+itself out from attack to defence along x (strikers -0.80, centre-backs
++0.71); t-SNE's orientation is arbitrary, so the export flips x when needed
+to keep that direction, and the universe page labels the axis. Map distance
+only approximates similarity: a player's matches come from the within-role
+index and can sit far apart on the map.
 
 `web/src/engine/engine.ts` is a TypeScript port of `scout/search.py` and
 `ScoutIndex.find` that runs on that bundle in the browser. It must answer

@@ -52,6 +52,12 @@ def universe(players: pd.DataFrame) -> dict[int, tuple[float, float]]:
     xy = TSNE(n_components=2, perplexity=35, init="pca", learning_rate="auto",
               random_state=0).fit_transform(X.to_numpy())
     xy = (xy - xy.mean(axis=0)) / np.abs(xy - xy.mean(axis=0)).max()
+    # t-SNE's orientation is arbitrary. The map lays itself out from attack to
+    # defence (strikers at x -0.80, centre-backs at +0.71); pin that direction
+    # so the site can label the axis across re-exports.
+    role = players["role"].to_numpy()
+    if xy[role == "ST", 0].mean() > xy[role == "CB", 0].mean():
+        xy[:, 0] = -xy[:, 0]
     return {int(pid): (float(x), float(y)) for pid, (x, y) in zip(players["player_id"], xy)}
 
 

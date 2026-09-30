@@ -8,6 +8,7 @@ import { EASE } from './ease'
 
 const LINKS = [
   { to: '/explore', label: 'Explore' },
+  { to: '/universe', label: 'Universe' },
   { to: 'https://github.com/VRAJ8/player-scout', label: 'Code', external: true },
 ]
 
@@ -77,7 +78,10 @@ export function Backdrop() {
 
 export function Footer() {
   const data = useData()
+  const { pathname } = useLocation()
   const meta = data.meta
+  // The universe is a full-screen map with its own credit line.
+  if (pathname === '/universe') return null
   return (
     <footer className="footer">
       <span>
