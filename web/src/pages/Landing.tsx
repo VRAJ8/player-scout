@@ -1,5 +1,5 @@
 import { motion, useScroll, useTransform } from 'motion/react'
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Counter, Pitch, Reveal, SplitWords } from '../components/fx'
 import { EASE } from '../components/ease'
@@ -7,14 +7,14 @@ import { SearchBox } from '../components/SearchBox'
 import { Page } from '../components/shell'
 import { findPlayers, useData, useEngine } from '../data/hooks'
 import { useTitle } from '../components/title'
+import { CaseFiles } from '../components/story/CaseFiles'
+import { Pipeline } from '../components/story/Pipeline'
+import { Story } from '../components/story/Story'
 
 const EXAMPLES = ['Declan Rice', 'Harry Kane', 'Lamine Yamal', 'Virgil van Dijk', 'Bruno Fernandes', 'Pedri']
 
-const STEPS = [
-  { n: '01', title: 'Every event', body: 'Each pass, tackle, take-on and shot of the last 15 matches, with where on the pitch it happened — plus the xG of every chance.' },
-  { n: '02', title: 'A style, in 36 numbers', body: 'Per-90 rates and ratios in nine trait groups, ranked against players in the same role, small samples shrunk toward the average.' },
-  { n: '03', title: 'Who plays like him', body: 'The closest styles in Europe’s top five leagues — then narrow to set-piece takers, or players at his output level.' },
-]
+// The story follows the first of these the data has.
+const STORY = ['Michael Olise', 'Lamine Yamal', 'Bruno Fernandes', 'Pedri']
 
 export default function Landing() {
   const data = useData()
@@ -26,6 +26,14 @@ export default function Landing() {
   const pitchScale = useTransform(scrollYProgress, [0, 1], [1, 1.15])
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0])
   const meta = data.meta
+  const star = useMemo(() => {
+    if (!engine) return null
+    for (const name of STORY) {
+      const [p] = findPlayers(engine, name, 1)
+      if (p?.xy) return p
+    }
+    return null
+  }, [engine])
   useTitle(null)
 
   function example(name: string) {
@@ -103,20 +111,21 @@ export default function Landing() {
         ))}
       </section>
 
-      <section className="wrap steps">
-        <Reveal><p className="eyebrow">How it works</p></Reveal>
-        <Reveal delay={0.05}><h2 className="steps-title">From raw events to “who plays like him”.</h2></Reveal>
-        <div className="steps-grid">
-          {STEPS.map((s, i) => (
-            <Reveal key={s.n} delay={0.1 + i * 0.1} className="panel step">
-              <span className="step-n">{s.n}</span>
-              <h3>{s.title}</h3>
-              <p className="muted">{s.body}</p>
-            </Reveal>
-          ))}
-        </div>
-        <Reveal delay={0.2} className="steps-cta">
-          <Link to="/explore" className="btn">Start exploring →</Link>
+      {engine && star
+        ? <Story engine={engine} player={star} />
+        : <div className="wrap story-skeleton"><div className="skeleton" /></div>}
+
+      <CaseFiles />
+
+      <Pipeline meta={meta} />
+
+      <section className="finale wrap" aria-labelledby="finale-title">
+        <Reveal><p className="eyebrow">Your turn</p></Reveal>
+        <Reveal delay={0.05}><h2 id="finale-title" className="finale-title">Who plays like <span className="accent-text">your</span> player?</h2></Reveal>
+        <Reveal delay={0.1} className="finale-search"><SearchBox /></Reveal>
+        <Reveal delay={0.15} className="finale-links">
+          <Link to="/universe" className="btn">Open the universe →</Link>
+          <Link to="/explore" className="btn ghost">Explore players</Link>
         </Reveal>
       </section>
     </Page>

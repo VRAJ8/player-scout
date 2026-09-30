@@ -212,7 +212,7 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    portfolio site, static on Vercel (see "Portfolio site" below): 1. data
    export + browser engine (done), 2. site foundation and motion design
    (done), 3. player universe and player pages (radar, touch heatmap,
-   neighbour web) (done), 4. story landing page, 5. deploy.
+   neighbour web) (done), 4. story landing page (done), 5. deploy.
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -226,7 +226,14 @@ Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). A player page
 shows his trait groups as a radar, where he touches the ball (heatmap with
 shares by third and lane), and his list as a web (`web/src/components/viz/`);
 the comparison drawer overlays both players on the radar and puts their
-heatmaps side by side. Motion: `motion`
+heatmaps side by side. The landing page tells how it works through one real
+player (the first of Olise, Yamal, Bruno, Pedri in the data): his touches
+arrive on a pitch as you scroll (dots sampled from his touch map, not
+events), become his heatmap, his trait bars, his radar, then his closest
+matches on the style map. Then "what the checks caught" (eight bugs from
+this file, as case files that scroll sideways) and the pipeline
+(`web/src/components/story/`). Every page is its own chunk (`React.lazy`), so
+GSAP loads with the landing page and d3 with the universe. Motion: `motion`
 (Framer Motion) for components and page transitions, Lenis smooth scroll,
 GSAP + ScrollTrigger for scroll scenes; all off under prefers-reduced-motion
 (`<MotionConfig reducedMotion="user">`, Lenis skipped). Fonts self-hosted via

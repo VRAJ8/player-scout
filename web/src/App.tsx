@@ -1,12 +1,16 @@
 import { AnimatePresence, MotionConfig } from 'motion/react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import { Backdrop, Footer, Nav, ScrollToTop, SmoothScroll } from './components/shell'
 import { DataProvider } from './data/DataProvider'
-import Explore from './pages/Explore'
-import Landing from './pages/Landing'
-import NotFound from './pages/NotFound'
-import Player from './pages/Player'
-import Universe from './pages/Universe'
+
+// Each page is its own chunk: the landing page's GSAP, the universe's d3 and
+// the player page's visuals load only where they're used.
+const Landing = lazy(() => import('./pages/Landing'))
+const Explore = lazy(() => import('./pages/Explore'))
+const Player = lazy(() => import('./pages/Player'))
+const Universe = lazy(() => import('./pages/Universe'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 
 // Pages cross-fade on route changes -- including from one player to another,
 // since the key is the path. Filter changes live in the query string and
@@ -15,13 +19,15 @@ function AnimatedRoutes() {
   const location = useLocation()
   return (
     <AnimatePresence mode="wait">
-      <Routes location={location} key={location.pathname}>
-        <Route path="/" element={<Landing />} />
-        <Route path="/explore" element={<Explore />} />
-        <Route path="/universe" element={<Universe />} />
-        <Route path="/player/:id" element={<Player />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense key={location.pathname} fallback={null}>
+        <Routes location={location}>
+          <Route path="/" element={<Landing />} />
+          <Route path="/explore" element={<Explore />} />
+          <Route path="/universe" element={<Universe />} />
+          <Route path="/player/:id" element={<Player />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </AnimatePresence>
   )
 }
