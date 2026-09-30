@@ -92,3 +92,11 @@ def test_main_role_comes_first_even_with_fewer_starts():
     # Güler: 2 CM starts is his main role (the career tie-break), 3 W and 3 WM.
     m = members(("MC", 2), ("AMC", 2), ("AML", 3), ("ML", 3), ("Sub", 5), primary="CM")
     assert list(m) == ["CM", "W", "WM"]
+
+
+def test_tied_second_roles_have_one_order_everywhere():
+    # Same starts, opposite order in the data: the result mustn't depend on it
+    # (an unstable sort gave W, WM on macOS and WM, W on Linux CI).
+    a = members(("AML", 3), ("ML", 3), ("MC", 4), ("Sub", 5), primary="CM")
+    b = members(("ML", 3), ("AML", 3), ("MC", 4), ("Sub", 5), primary="CM")
+    assert list(a) == list(b) == ["CM", "W", "WM"]

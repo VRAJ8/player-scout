@@ -236,7 +236,11 @@ def role_memberships(df: pd.DataFrame, last_n: int, primary: pd.Series) -> pd.Se
     totals = counts.groupby(level=0).sum()
     out = {}
     for pid, role in primary.dropna().items():
-        mine = counts.loc[pid].sort_values(ascending=False) if pid in totals.index else pd.Series()
+        # Most starts first; ties alphabetical. A plain sort_values isn't stable,
+        # so a tie (Güler's 3 W and 3 WM) came out W, WM on macOS and WM, W on
+        # Linux -- and the order decides who wins a tied slot in his search.
+        mine = (counts.loc[pid].sort_index().sort_values(ascending=False, kind="stable")
+                if pid in totals.index else pd.Series())
         roles = {role: int(mine.get(role, 0))}
         roles.update({r: int(n) for r, n in mine.items() if r != role
                       and n >= SECONDARY_MIN_STARTS and n / totals[pid] >= SECONDARY_SHARE})
