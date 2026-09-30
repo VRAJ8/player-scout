@@ -8,9 +8,10 @@ published.
 
 Ordering of operations:
 
-1. Resolve position    -- WhoScored labels substitutes 'Sub', so a player's
+1. Resolve role        -- WhoScored labels substitutes 'Sub', so a player's
                           role comes from the matches he started, within
-                          the same window the features use.
+                          the same window the features use; a near-tie
+                          there is settled by his whole history.
 2. Take the window     -- most recent N matches per player, by kickoff.
 3. Sum, then rate      -- sum raw counts and minutes across the window and
                           divide once, so a 12-minute cameo and a 90-minute
@@ -27,9 +28,12 @@ Ordering of operations:
 from __future__ import annotations
 
 import logging
+from collections import Counter
 
 import numpy as np
 import pandas as pd
+
+from scout.quality import DataQualityError
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +46,10 @@ ROLE_GROUPS = {
     "MC": "CM", "ML": "WM", "MR": "WM",
     "AMC": "AM",
     "AML": "W", "AMR": "W",
+    # The wide forwards of a front three. Missing until 29 Sept 2026: a player
+    # whose most common code was FWL/FWR got no role and silently left the
+    # index (Kvaratskhelia, Lee Kang-In). resolve_roles now refuses unknown codes.
+    "FWL": "W", "FWR": "W",
     "FW": "ST",
 }
 
@@ -131,6 +139,10 @@ FEATURE_SPEC = {
 }
 
 
+# The window's top two roles within this many starts are a near-tie, settled
+# by the player's whole history -- see resolve_roles().
+ROLE_TIE_MARGIN = 2
+
 # (won, attempts, feature, prior attempts). Each ratio is shrunk toward the
 # role's rate by that many pseudo-attempts -- see derive(). The priors come
 # from split-half reliability within role (odd vs even matches, both
@@ -155,17 +167,49 @@ def feature_columns() -> list[str]:
     return [c for spec in FEATURE_SPEC.values() for c, _ in spec]
 
 
-def resolve_positions(matches: pd.DataFrame) -> pd.Series:
-    """A player's role, from the matches where he actually started.
+def resolve_roles(df: pd.DataFrame, last_n: int) -> pd.Series:
+    """player_id -> role group, from the matches he started.
 
-    WhoScored gives substitutes the position 'Sub', which says nothing about
-    how they play. Take the most common real position instead.
+    `df` is every match, sorted by player and kickoff. WhoScored labels
+    substitutes 'Sub', which says nothing about how they play, so only starts
+    count, and they count by role group (a DL and a DR start are both FB).
+
+    The window's most-started role decides: Rice started 12 of his last 15 at
+    DMC after a career mostly at MC, and he is a DM now. But when the top two
+    are within ROLE_TIE_MARGIN starts, one match could flip it. Over their
+    last ten windows 78 of 1,346 players oscillated (Avdullahu DM/CM six
+    times, Hato CB/FB five). So a near-tie goes to whichever of the tied
+    roles he has started most over his whole history, then to the one he
+    started most recently. That cuts it to 47 (reversals 131 -> 72); the
+    rest genuinely split their time. A margin of 3 would override clear
+    majorities (van den Boomen's 9 CM starts to 6 DM). A player with no
+    starts in the window takes his most-started role.
     """
-    real = matches[matches["position"].notna() & (matches["position"] != "Sub")]
-    modal = real.groupby("player_id")["position"].agg(
-        lambda s: s.value_counts().idxmax()
-    )
-    return modal
+    unknown = set(df["position"].dropna()) - set(ROLE_GROUPS) - {"Sub"}
+    if unknown:
+        raise DataQualityError(
+            f"[quality] WhoScored position codes with no role: {sorted(unknown)}. "
+            "Add them to ROLE_GROUPS -- players whose main code is unmapped would "
+            "otherwise get the wrong role, or none."
+        )
+    roles = {}
+    for pid, positions in df.groupby("player_id", sort=False)["position"]:
+        grp = [ROLE_GROUPS.get(p) if isinstance(p, str) else None for p in positions]
+        window = Counter(r for r in grp[-last_n:] if r)
+        career = Counter(r for r in grp if r)
+        if not career:
+            continue
+        counts = window or career
+        top = max(counts.values())
+        margin = ROLE_TIE_MARGIN if window else 0
+        tied = [r for r, n in counts.items() if top - n <= margin]
+        if len(tied) > 1:
+            best = max(career[r] for r in tied)
+            tied = [r for r in tied if career[r] == best]
+        if len(tied) > 1:
+            tied = [next(r for r in reversed(grp) if r in tied)]
+        roles[pid] = tied[0]
+    return pd.Series(roles, dtype=object)
 
 
 def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
@@ -202,13 +246,7 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
         .groupby(window["player_id"]).sum()
     )
 
-    # Role from the same matches the features come from. Taken over the
-    # whole history, Rice was a CM (21 MC starts vs 18 DMC over two seasons)
-    # while his window was 12 of 15 at DMC -- so he was compared with CMs,
-    # and Kimmich and Rodri could never appear. Fall back to the whole
-    # history only for a player with no starts in the window.
-    role = resolve_positions(window).combine_first(resolve_positions(matches))
-    out["role"] = role.reindex(out.index).map(ROLE_GROUPS)
+    out["role"] = resolve_roles(df, last_n).reindex(out.index)
     return out.reset_index()
 
 
