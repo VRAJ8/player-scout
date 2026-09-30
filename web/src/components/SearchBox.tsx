@@ -1,58 +1,44 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { api, type Summary } from '../api'
+import { AnimatePresence, motion } from 'motion/react'
+import { useId, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { findPlayers, useEngine } from '../data/hooks'
+import type { PlayerRec } from '../engine/engine'
 import { league } from '../format'
+import { EASE } from './ease'
 
-type Props = { onPick: (p: Summary) => void; autoFocus?: boolean }
+type Props = { compact?: boolean; autoFocus?: boolean; placeholder?: string; onPick?: (p: PlayerRec) => void }
 
-export function SearchBox({ onPick, autoFocus }: Props) {
+export function SearchBox({ compact, autoFocus, placeholder = 'Search any player — try “Pedri”', onPick }: Props) {
+  const engine = useEngine()
+  const navigate = useNavigate()
   const [q, setQ] = useState('')
-  const [hits, setHits] = useState<Summary[]>([])
-  const [hitsFor, setHitsFor] = useState('') // the query `hits` answer
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const [error, setError] = useState<string | null>(null)
   const listId = useId()
-  const latest = useRef('')
+  const hits = useMemo(() => (engine ? findPlayers(engine, q) : []), [engine, q])
+  const showList = open && hits.length > 0
 
-  useEffect(() => {
-    const query = q.trim()
-    if (query.length < 2) return
-    latest.current = query
-    const t = setTimeout(() => {
-      api.players(query)
-        .then((r) => {
-          if (latest.current !== query) return // a newer keystroke won
-          setHits(r)
-          setHitsFor(query)
-          setActive(0)
-          setError(null)
-        })
-        .catch((e: Error) => setError(e.message))
-    }, 150)
-    return () => clearTimeout(t)
-  }, [q])
-
-  function pick(p: Summary) {
-    onPick(p)
+  function pick(p: PlayerRec) {
     setQ('')
-    setHits([])
     setOpen(false)
+    if (onPick) onPick(p)
+    else navigate(`/player/${p.player_id}`)
   }
 
   function onKey(e: React.KeyboardEvent) {
     if (!showList) return
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter') { e.preventDefault(); pick(hits[active]) }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(hits[Math.min(active, hits.length - 1)]) }
     else if (e.key === 'Escape') setOpen(false)
   }
 
-  // Hits for a query the user has since shortened below 2 characters stay in
-  // state but aren't shown.
-  const visible = q.trim().length >= 2 ? hits : []
-  const showList = open && visible.length > 0
   return (
-    <div className="search">
+    <div className={`search ${compact ? 'compact' : ''}`}>
+      <svg className="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+        <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
       <input
         type="search"
         role="combobox"
@@ -60,36 +46,46 @@ export function SearchBox({ onPick, autoFocus }: Props) {
         aria-controls={listId}
         aria-activedescendant={showList ? `${listId}-${active}` : undefined}
         aria-label="Search for a player"
-        placeholder="Search a player — e.g. Declan Rice"
+        placeholder={engine ? placeholder : 'Loading players…'}
+        disabled={!engine}
         value={q}
         autoFocus={autoFocus}
-        onChange={(e) => { setQ(e.target.value); setOpen(true) }}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKey}
       />
-      {showList && (
-        <ul className="search-list" role="listbox" id={listId}>
-          {visible.map((p, i) => (
-            <li
-              key={p.player_id}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? 'active' : ''}
-              onMouseDown={(e) => { e.preventDefault(); pick(p) }}
-              onMouseEnter={() => setActive(i)}
-            >
-              <span className="search-name">{p.player}</span>
-              <span className="search-meta">{p.team} · {p.role} · {league(p.league)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && q.trim().length >= 2 && hitsFor === q.trim() && !hits.length && !error && (
+      <AnimatePresence>
+        {showList && (
+          <motion.ul
+            className="search-list"
+            role="listbox"
+            id={listId}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.25, ease: EASE }}
+          >
+            {hits.map((p, i) => (
+              <li
+                key={p.player_id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? 'active' : ''}
+                onMouseDown={(e) => { e.preventDefault(); pick(p) }}
+                onMouseEnter={() => setActive(i)}
+              >
+                <span className="search-name">{p.player}</span>
+                <span className="search-meta">{p.team} · {p.roles.join('/')} · {league(p.league)}</span>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+      {open && q.trim().length >= 2 && engine && !hits.length && (
         <div className="search-list search-empty">No player in the index matches “{q.trim()}”.</div>
       )}
-      {error && <p className="error">{error}</p>}
     </div>
   )
 }
