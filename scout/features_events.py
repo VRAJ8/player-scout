@@ -131,13 +131,15 @@ FEATURE_SPEC = {
 }
 
 
-# (won, attempts, feature). Shrunk toward the role's rate by PRIOR_ATTEMPTS
-# pseudo-attempts -- see derive().
+# (won, attempts, feature, prior attempts). Each ratio is shrunk toward the
+# role's rate by that many pseudo-attempts -- see derive(). The priors come
+# from split-half reliability within role (odd vs even matches, both
+# seasons), and hold across attempt floors of 20-100: take-ons 71-79,
+# aerials 45-62.
 SUCCESS_RATIOS = [
-    ("take_ons_won", "take_ons", "take_on_success"),
-    ("aerials_won", "aerials", "aerial_success"),
+    ("take_ons_won", "take_ons", "take_on_success", 75),
+    ("aerials_won", "aerials", "aerial_success", 50),
 ]
-PRIOR_ATTEMPTS = 20
 
 # Average xG per non-penalty shot is shrunk toward the role's by this many
 # shots -- see derive(). Split-half reliability within role (odd vs even
@@ -228,16 +230,15 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
     # A raw success ratio puts one event at an extreme: 182 players sat at
     # exactly 0% or 100% take-on success, mostly CBs with 1-4 attempts, while
     # a player who never tried was NaN and filled downstream. Instead each
-    # player gets PRIOR_ATTEMPTS extra attempts at his role's rate, so never
-    # tried -> the role rate, 0 of 3 -> a little below it, 0 of 30 -> well
-    # below. Estimating the prior strength from the data (beta-binomial,
-    # method of moments) gives 16-270 by role; 20 errs toward keeping what
-    # signal there is.
-    for won, att, name in SUCCESS_RATIOS:
+    # player gets `k` extra attempts at his role's rate, so never tried -> the
+    # role rate, 0 of 3 -> a little below it, 0 of 100 -> well below. k was
+    # 20 until the split-half estimates showed it too weak for both: at 20,
+    # McNeil's 7 of 10 take-ons ranked 3rd of 146 wingers; at 75 he is out of
+    # the top 6 and Yamal's 60 of 120 is 2nd.
+    for won, att, name, k in SUCCESS_RATIOS:
         pooled = df.groupby("role")[[won, att]].transform("sum")
         prior = pooled[won] / pooled[att].replace(0, np.nan)
-        df[name] = ((df[won] + PRIOR_ATTEMPTS * prior)
-                    / (df[att] + PRIOR_ATTEMPTS)).astype(float)
+        df[name] = ((df[won] + k * prior) / (df[att] + k)).astype(float)
     # Understat, per 90 of the minutes it covers.
     us90 = (df["us_covered"] / 90.0).replace(0, np.nan)
     df["np_xg_p90"] = df["np_xg"] / us90

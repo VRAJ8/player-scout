@@ -49,9 +49,12 @@ scripts/scout.py           CLI
   window the features use (whole history only if he has no starts in it).
 - A player needs `--min-minutes` (270) and `--min-starts` (5) in the window.
   Minutes alone let in bench players whose per-90s come from cameos.
-- Success ratios (take-on/aerial) are shrunk toward the role's rate by 20
-  pseudo-attempts, so 1 of 1 is not 100% and never-tried is the role rate,
-  not NaN. Tackle success is not a feature: over 15 matches its spread
+- Success ratios are shrunk toward the role's rate by pseudo-attempts --
+  75 for take-ons, 50 for aerials -- so 1 of 1 is not 100% and never-tried
+  is the role rate, not NaN. The priors (like npxG per shot's 30) come from
+  split-half reliability within role: rate each player on odd and even
+  matches, and k = (n/2)(1-r)/r. Re-estimate the same way before changing
+  them. Tackle success is not a feature: over 15 matches its spread
   across players is no wider than chance in 5 of 8 roles.
 - Set pieces are kept out of style. Passing and creation counts (crosses,
   key passes, shot assists, big chances) are open play only; `set_pieces`
@@ -166,16 +169,13 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    Pedri and de Jong sit in DM.
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-3. Take-on and aerial success are under-shrunk. Split-half reliability
-   (odd vs even matches, within role) gives k ~ 71 and ~ 45; the code uses
-   20 (PRIOR_ATTEMPTS). Raise it, then re-run the eye tests.
-4. A level filter to go with the style search, like --set-pieces: e.g. of
+3. A level filter to go with the style search, like --set-pieces: e.g. of
    the 30 closest, only those at Kane's npxG/90 or above.
-5. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
+4. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
    Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
-6. Then the web app: FastAPI over `build_index()`, React front end.
+5. Then the web app: FastAPI over `build_index()`, React front end.
 
 ## Working rules
 
