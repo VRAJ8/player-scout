@@ -1,0 +1,43 @@
+"""The set-piece profile: duty and quality, and loud failure on stale data."""
+import pandas as pd
+import pytest
+
+from builders import match_row, matches
+from scout.quality import DataQualityError
+from scout.set_pieces import MIN_DELIVERIES, PRIOR_DELIVERIES, profile
+
+
+def _league():
+    rows = []
+    for g in range(1, 11):
+        rows.append(match_row(1, g, set_pieces=6, sp_chances=2, sp_big_chances=1,
+                              fk_shots=1, fk_goals=g % 2))           # good taker: 60 deliveries
+        rows.append(match_row(2, g, set_pieces=5, sp_chances=0.5))   # poor taker: 50 deliveries
+        rows.append(match_row(3, g, set_pieces=0.2))                 # 2 deliveries: not rated
+    return matches(rows)
+
+
+def test_duty_and_quality_are_separate():
+    p = profile(_league())
+    assert p.loc[1, "sp_90"] == pytest.approx(6.0)
+    assert p.loc[1, "sp_ch100"] > p.loc[2, "sp_ch100"]
+    assert p.loc[1, "sp_pct"] > p.loc[2, "sp_pct"]
+
+
+def test_quality_is_shrunk_and_needs_a_minimum():
+    p = profile(_league())
+    base = (20 + 5) / (60 + 50 + 2)
+    assert p.loc[1, "sp_ch100"] == pytest.approx(
+        round(100 * (20 + PRIOR_DELIVERIES * base) / (60 + PRIOR_DELIVERIES), 1))
+    assert p.loc[3, "sp_deliveries"] < MIN_DELIVERIES
+    assert pd.isna(p.loc[3, "sp_ch100"]) and pd.isna(p.loc[3, "sp_pct"])
+
+
+def test_data_without_set_piece_counts_fails_with_a_hint():
+    with pytest.raises(DataQualityError, match="reaggregate"):
+        profile(_league().drop(columns=["sp_chances"]))
+
+
+def test_a_zeroed_count_fails():
+    with pytest.raises(DataQualityError, match="sp_chances"):
+        profile(_league().assign(sp_chances=0.0))
