@@ -6,6 +6,7 @@ import Explore from './pages/Explore'
 import Landing from './pages/Landing'
 import NotFound from './pages/NotFound'
 import Player from './pages/Player'
+import Universe from './pages/Universe'
 
 // Pages cross-fade on route changes -- including from one player to another,
 // since the key is the path. Filter changes live in the query string and
@@ -17,6 +18,7 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Landing />} />
         <Route path="/explore" element={<Explore />} />
+        <Route path="/universe" element={<Universe />} />
         <Route path="/player/:id" element={<Player />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
