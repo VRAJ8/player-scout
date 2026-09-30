@@ -19,3 +19,20 @@ jobs:
       # and the scrapers (soccerdata, seleniumbase) aren't needed.
       - run: pip install -r requirements-test.txt
       - run: pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # tsc -b (type check) + vite build
+      - run: npm run build
