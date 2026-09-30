@@ -3,11 +3,13 @@ import { useCallback, useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Reveal, SplitWords } from '../components/fx'
 import { EASE } from '../components/ease'
-import { CompareDrawer, Filters, Profile, Results, Tiles, type FilterState } from '../components/player'
+import { CompareDrawer, Filters, Profile, Results, StyleRadar, Tiles, type FilterState } from '../components/player'
 import { SearchBox } from '../components/SearchBox'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
 import { useTitle } from '../components/title'
+import { PlayerHeatmap } from '../components/viz/Heatmap'
+import { NeighbourWeb } from '../components/viz/NeighbourWeb'
 import { league, ROLE_NAMES } from '../format'
 
 const int = (v: string | null) => (v != null && /^\d+$/.test(v) ? Number(v) : null)
@@ -86,8 +88,10 @@ export default function Player() {
           <aside className="player-side">
             <Reveal className="panel">
               <Tiles p={player} />
-              <h3 className="section-title">Style profile <span className="small">percentile within {player.role}</span></h3>
-              <Profile p={player} key={player.player_id} />
+              <h3 className="section-title">Style shape <span className="small">percentile within {player.role}</span></h3>
+              <StyleRadar a={player} key={player.player_id} />
+              <h3 className="section-title">Trait by trait <span className="small">open a group for its parts</span></h3>
+              <Profile p={player} key={`p${player.player_id}`} />
             </Reveal>
           </aside>
           <div className="player-main">
@@ -97,6 +101,32 @@ export default function Player() {
             </Reveal>
           </div>
         </div>
+
+        <section className="player-viz" aria-label="Visuals">
+          <Reveal className="panel viz-panel">
+            <header className="viz-head">
+              <p className="eyebrow">On the pitch</p>
+              <h2 className="viz-title">Where he plays</h2>
+              <p className="muted small">
+                Every touch in his last 15 matches, the same ones his style is built from. He attacks to the right.
+              </p>
+            </header>
+            <PlayerHeatmap id={player.player_id} name={player.player} key={player.player_id} />
+          </Reveal>
+          <Reveal className="panel viz-panel" delay={0.08}>
+            <header className="viz-head">
+              <p className="eyebrow">Neighbourhood</p>
+              <h2 className="viz-title">Who sits around him</h2>
+              <p className="muted small">
+                His list as a web: nearer means more alike. A thread joins two matches in each other’s top ten.{' '}
+                <Link to={`/universe?p=${player.player_id}`} className="viz-link">See them on the map →</Link>
+              </p>
+            </header>
+            {engine && result.results.length > 0
+              ? <NeighbourWeb engine={engine} player={player} hits={result.results} />
+              : <p className="muted small">{result.emptyReason ?? 'No matches to draw.'}</p>}
+          </Reveal>
+        </section>
       </div>
       <AnimatePresence>
         {other && <CompareDrawer key={other.player_id} a={player} b={other} onClose={() => setVs(null)} />}

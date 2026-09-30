@@ -5,6 +5,10 @@ documents and web/src/engine reproduces scout.search on them. Derived numbers
 only -- style vectors, within-role percentiles, per-90 figures, similarity
 inputs. No match rows, no events.
 
+touches() encodes each player's touch map (scout.touchmap) for the site's
+heatmaps: a grid of counts relative to his busiest cell, plus his exact share
+of touches in each third and lane.
+
 expected() runs scout.search for a list of queries, so the TypeScript engine
 can be checked against it: on a synthetic fixture in CI, and on the real
 bundle locally (scripts/export_site.py --parity).
@@ -77,6 +81,39 @@ def bundle(index: ScoutIndex, meta: dict, universe: dict[int, tuple[float, float
         "players": players,
         "vectors": vectors,
     }
+
+
+# One character per cell: 62 levels of a player's busiest cell.
+TOUCH_LEVELS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def touches(grids: dict[int, np.ndarray]) -> dict:
+    """{"grid": [cols, rows], "players": {id: [touches, cells, zones]}}.
+
+    cells: one TOUCH_LEVELS character per cell, rows from the team's left
+    touchline to its right, each row from its own goal line to the
+    opponent's -- the pitch as drawn attacking to the right. Relative to his
+    busiest cell, so it shows where he plays, not how much.
+    zones: % of his touches in his own, the middle and the final third, then
+    down the left, the centre and the right (exact, not from the levels).
+    """
+    out = {}
+    rows = cols = 0
+    for pid, g in grids.items():
+        g = np.asarray(g, dtype=float)
+        rows, cols = g.shape
+        n = g.sum()
+        if n == 0:
+            continue
+        top = TOUCH_LEVELS[-1]
+        levels = np.rint(g / g.max() * (len(TOUCH_LEVELS) - 1)).astype(int)
+        cells = "".join(TOUCH_LEVELS[v] for v in levels[::-1].ravel())
+        assert top in cells
+        c3, r3 = cols // 3, rows // 3
+        zones = [g[:, :c3].sum(), g[:, c3:2 * c3].sum(), g[:, 2 * c3:].sum(),
+                 g[2 * r3:].sum(), g[r3:2 * r3].sum(), g[:r3].sum()]
+        out[str(int(pid))] = [int(n), cells, [round(100 * z / n, 1) for z in zones]]
+    return {"grid": [cols, rows], "players": out}
 
 
 QUERIES = [{}, {"set_pieces": 70}, {"level": 80}, {"max_age": 23},
