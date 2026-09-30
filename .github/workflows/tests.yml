@@ -34,5 +34,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # the browser search engine against scout.search, on a synthetic league
+      - run: npm test
       # tsc -b (type check) + vite build
       - run: npm run build

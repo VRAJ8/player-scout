@@ -206,8 +206,10 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    recovers, the watchdog covers the rest).
 4. Web app: first version done (search, style profile, similar players with
    the set-piece and level filters, side-by-side comparison; state in the
-   URL); it picks up new data without a restart. Next: deploy it -- check
-   WhoScored's and Understat's terms before anything public.
+   URL); it picks up new data without a restart. Now becoming a public
+   portfolio site, static on Vercel (see "Portfolio site" below): 1. data
+   export + browser engine (done), 2. site foundation and motion design,
+   3. player universe and player pages, 4. story landing page, 5. deploy.
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -233,6 +235,31 @@ keeps the last good index serving and shows why in `/api/meta` as
 95%; it clears when the join lands. `loaded_at` in `/api/meta` says when the
 index being served was built.
 
+## Portfolio site
+
+A static site on Vercel: no server. `scripts/export_site.py` writes the index
+to `web/public/data/` (gitignored; `vercel deploy` uploads it):
+`players.json` (summaries, roles, within-role percentiles, style-map
+position), `vectors.json` (one weighted style vector per player-role row),
+`meta.json`. The style map is t-SNE on the raw features standardized across
+all players -- not the within-role percentiles, which put each role on its
+own scale -- so roles form regions and hybrids sit between them.
+
+`web/src/engine/engine.ts` is a TypeScript port of `scout/search.py` and
+`ScoutIndex.find` that runs on that bundle in the browser. It must answer
+exactly as Python does:
+- CI: `scout/engine_fixture.py` builds a synthetic league and writes its
+  bundle plus scout.search's answers to `web/tests/fixtures/synthetic.json`;
+  `npm test --prefix web` checks the engine against it, and
+  `tests/test_site_export.py` fails if the fixture is stale -- so a change to
+  the Python search forces the TypeScript one to follow.
+- Real data, locally: `python scripts/export_site.py --parity && npm run
+  test:parity --prefix web` -- all 1,852 players x 5 filter settings, 9,260
+  answers, identical. Getting there found two export bugs: role weights
+  rounded to 6 dp broke an exact 17.5/12.5 slot tie differently than Python,
+  and 6-dp vectors swapped two players 6e-8 apart. Weights go out at full
+  precision, vectors at 9 dp.
+
 ## Tests
 
 `tests/` builds synthetic rows and match JSON (`tests/builders.py`) -- the real
@@ -250,5 +277,18 @@ were checked by reintroducing the bug. Fix a bug, add its test.
 - Never fill missing features silently. The quality gate exists because this
   project twice produced confident, plausible, wrong results.
 - Eye-test in the terminal before putting results behind a UI.
-- WhoScored is an unofficial source: fine for a portfolio demo; check terms
-  before publishing or redistributing data.
+- Data terms (checked 30 Sept 2026). WhoScored's terms (last modified
+  5 Nov 2018) prohibit "the copying, downloading, reproduction,
+  republication ... of WhoScored.com content including ... all statistics,
+  data" without an official licence -- no non-commercial exception. A public
+  app showing stats derived from it would be republication, so the app is
+  not deployed publicly and the repo holds no data. Understat has no terms
+  page; its support said in 2018 the data is free for non-commercial use.
+  StatsBomb open data (licensed, with attribution) was checked as a public
+  alternative: its recent league seasons are one team only (Bundesliga
+  2023/24 = Leverkusen's 34 matches, Ligue 1 2022/23 = PSG's 32), too thin
+  for a similarity engine. A licensed public version needs licensed data.
+  Decision (30 Sept 2026): publish anyway, as a non-commercial portfolio
+  site, accepting a possible takedown request -- derived numbers only
+  (percentiles, per-90s, similarities, aggregated maps), no raw events, no
+  bulk download or open API, both sources credited. Pull the data if asked.

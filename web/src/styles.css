@@ -52,7 +52,8 @@ select, input { font: inherit; color: inherit; }
 .note { color: var(--muted); font-size: 0.85rem; margin: 12px 0 0; }
 .empty { color: var(--muted); padding: 16px 0; }
 
-.app { min-height: 100vh; }
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.credits { margin: auto 0 0; padding: 24px 16px; text-align: center; }
 
 /* --- top bar ------------------------------------------------------------- */
 .topbar {

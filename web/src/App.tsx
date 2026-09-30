@@ -174,6 +174,10 @@ export default function App() {
         </main>
       )}
 
+      <footer className="credits muted small">
+        Event data: WhoScored (Opta) · xG and xA: Understat · an independent, non-commercial project
+      </footer>
+
       {view.player !== null && view.vs !== null && (
         <Compare
           data={cmp}
