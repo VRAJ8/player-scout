@@ -76,7 +76,7 @@ class ScoutIndex:
         cols = [c for c in ["player", "team", "league", "pos", "role", "age",
                             "age_now", "minutes", "matches_in_window",
                             "current_90s", "total_90s", "similarity",
-                            "sp_90", "sp_ch100", "sp_pct"]
+                            "npxg90", "xa90", "sp_90", "sp_ch100", "sp_pct"]
                 if c in out.columns]
         return out[cols].head(n).reset_index(drop=True)
 

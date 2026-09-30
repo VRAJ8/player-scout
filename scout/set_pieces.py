@@ -34,7 +34,13 @@ MIN_DELIVERIES = 30
 # pseudo-deliveries. Beta-binomial method of moments on two seasons gives
 # 67-152 depending on the volume floor. Big chances per delivery (322-400)
 # and direct free-kick conversion (13 players with 10+ shots) are too thin
-# to rate, so they are shown as counts only.
+# to rate, so they are shown as counts only. Split-half reliability (odd vs
+# even matches, 115 takers with 60+ deliveries) agrees: k ~ 119.
+#
+# Understat's xA from set-piece deliveries looks like the better measure --
+# it weighs how good each chance was -- but it is noise: split-half r 0.03,
+# k ~ 1,700. How dangerous a delivery turns out depends on who attacks it,
+# not who takes it. So it is not shown.
 PRIOR_DELIVERIES = 100
 
 

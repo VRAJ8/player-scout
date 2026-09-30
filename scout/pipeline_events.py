@@ -17,11 +17,15 @@ import pandas as pd
 
 from scout.config import DATA_PROCESSED
 from scout.features_events import bucket_map, build, feature_columns
-from scout.quality import validate
+from scout.quality import DataQualityError, validate
 from scout.set_pieces import profile as set_piece_profile
 from scout.similarity import ScoutIndex
 
 log = logging.getLogger(__name__)
+
+# The join matches every EPL 2025/26 minute; a gap beyond a stray match or two
+# means Understat hasn't been ingested for new matches, or the join broke.
+MIN_UNDERSTAT_COVERAGE = 0.95
 
 
 def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
@@ -33,7 +37,7 @@ def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
         if not path.exists():
             log.warning("no event data for %s", season)
             continue
-        df = pd.read_parquet(path)
+        df = attach_understat(pd.read_parquet(path), season)
         frames.append(df)
         log.info("%s: %d player-match rows from %d matches",
                  season, len(df), df["game_id"].nunique())
@@ -42,6 +46,34 @@ def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
             f"No event data in {DATA_PROCESSED}. Run: python scripts/ingest_events.py"
         )
     return pd.concat(frames, ignore_index=True)
+
+
+def attach_understat(df: pd.DataFrame, season: str) -> pd.DataFrame:
+    """Join Understat's xG/xA onto the WhoScored rows, and check the coverage.
+
+    `us_covered` is the WhoScored minutes of rows Understat matched: the
+    Understat per-90s divide by it, so a missing match never reads as a
+    goalless 90 minutes.
+    """
+    path = DATA_PROCESSED / f"understat_join_{season}.parquet"
+    if not path.exists():
+        raise DataQualityError(
+            f"[quality] no Understat data for {season}. Run: "
+            f"python scripts/ingest_understat.py --season {season}"
+        )
+    us = pd.read_parquet(path).drop(columns=["us_player_id", "us_minutes"])
+    df = df.merge(us, on=["game_id", "player_id"], how="left")
+    df["us_covered"] = df["minutes"].where(df["np_xg"].notna(), 0.0)
+
+    covered = df["us_covered"].sum() / df["minutes"].sum()
+    log.info("%s: Understat covers %.1f%% of minutes", season, 100 * covered)
+    if covered < MIN_UNDERSTAT_COVERAGE:
+        raise DataQualityError(
+            f"[quality] Understat covers only {covered:.1%} of {season} minutes. "
+            f"Rerun python scripts/ingest_understat.py --season {season} after the "
+            "WhoScored ingest; if it stays low, the join is failing."
+        )
+    return df
 
 
 def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
@@ -104,6 +136,12 @@ def build_index(
     # join drops attrs, and ScoutIndex reads feature_cols from them.
     attrs = styled.attrs
     styled = styled.join(set_piece_profile(matches, strict=strict), on="player_id")
+    # Output level, raw, for display. npxG is 2 of the vector's features, so a
+    # player's closest style match can carry half his threat: Kane's nearest,
+    # Gerard Moreno, has 0.39 npxG/90 to Kane's 0.77 (57th pct vs 97th).
+    level = players.set_index("player_id")[["np_xg_p90", "xa_open_p90"]].round(2)
+    styled = styled.join(level.rename(columns={"np_xg_p90": "npxg90",
+                                               "xa_open_p90": "xa90"}), on="player_id")
     styled.attrs = attrs
     log.info("index: %d players across %d roles",
              len(styled), styled["role"].nunique())
