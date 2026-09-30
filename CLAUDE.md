@@ -54,6 +54,16 @@ web/                       React + TypeScript (Vite) front end
   one match can't flip a DM/CM or CB/FB player back and forth. WhoScored's
   FWL/FWR (wide forwards in a front three) map to W; an unmapped position
   code stops the pipeline.
+- A player is also in any other role he started 30%+ of his window starts in
+  (3+ starts): 281 of 1,852, e.g. Pedri DM+CM, Hato FB+CB, Vinícius W+ST,
+  Güler CM+W+WM. He gets a row per role in the index. Second-role rows are
+  ranked against that group's regulars without joining the scale -- letting
+  them in moved everyone (Rodri changed 7 of 10 neighbours). A hybrid's
+  search gives each role slots in proportion to his starts there, ordered by
+  rank within role: scores from a role he isn't a regular in run high (0.58
+  vs 0.55 over 281 hybrids) and took 58% of lists for roles holding 45% of
+  starts. `as` says which role a match was made in; its similarity is on
+  that role's scale. Compare measures similarity in a shared role.
 - A player needs `--min-minutes` (270) and `--min-starts` (5) in the window.
   Minutes alone let in bench players whose per-90s come from cameos.
 - Success ratios are shrunk toward the role's rate by pseudo-attempts --
@@ -182,11 +192,12 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
 
 ## Known rough edges / next steps
 
-1. Hybrid players still get one role. 47 of 1,346 players still switch
-   back and forth (Avdullahu DM/CM, Hato CB/FB), and players spread across
-   3-4 roles take their career role (Güler, Foden -> CM). A player who
-   splits his time could sit in both role indexes. WhoScored also codes
-   Barcelona's double pivot as DMC, so Pedri and de Jong sit in DM.
+1. Backfill 2024/25 (deferred, ~6 h unattended). It doesn't change the
+   15-match style window, but: (a) it tests whether similarity measures the
+   player or his team -- only 6 players have 900+ minutes at two clubs now,
+   summer-2025 movers would add a full season at each; (b) set-piece
+   ratings firm up (median taker 58 deliveries, reliability 0.37 -> ~0.54);
+   (c) season-by-season context in the app. Decide on 2023/24 after (a).
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 3. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
@@ -197,6 +208,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    the set-piece and level filters, side-by-side comparison; state in the
    URL). Next: deploy it -- check WhoScored's and Understat's terms before
    anything public -- and a way to refresh data without restarting.
+5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
+   DM (he is CM as well now).
 
 ## Web app
 

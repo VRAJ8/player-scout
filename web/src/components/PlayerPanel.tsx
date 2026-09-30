@@ -2,13 +2,16 @@ import { useState } from 'react'
 import type { Bucket, Summary } from '../api'
 import { dash, league, num, ordinal, ROLE_NAMES } from '../format'
 
-export function PlayerPanel({ player, profile }: { player: Summary; profile: Bucket[] | null }) {
+export function PlayerPanel({ player, roles, profile }: {
+  player: Summary; roles: string[]; profile: Bucket[] | null
+}) {
   return (
     <section className="panel player" aria-label={`${player.player} profile`}>
       <header className="player-head">
         <h2>{player.player}</h2>
         <p className="muted">
           {player.team} · {league(player.league)} · {ROLE_NAMES[player.role] ?? player.role}
+          {roles.length > 1 && ` (also ${roles.slice(1).join(', ')})`}
           {player.age !== null && ` · ${player.age}`}
         </p>
         <p className="muted small">

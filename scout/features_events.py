@@ -143,6 +143,12 @@ FEATURE_SPEC = {
 # by the player's whole history -- see resolve_roles().
 ROLE_TIE_MARGIN = 2
 
+# A player also belongs to any other role he started at least this share of
+# his window starts in (and at least SECONDARY_MIN_STARTS times) -- see
+# role_memberships().
+SECONDARY_SHARE = 0.3
+SECONDARY_MIN_STARTS = 3
+
 # (won, attempts, feature, prior attempts). Each ratio is shrunk toward the
 # role's rate by that many pseudo-attempts -- see derive(). The priors come
 # from split-half reliability within role (odd vs even matches, both
@@ -212,6 +218,32 @@ def resolve_roles(df: pd.DataFrame, last_n: int) -> pd.Series:
     return pd.Series(roles, dtype=object)
 
 
+def role_memberships(df: pd.DataFrame, last_n: int, primary: pd.Series) -> pd.Series:
+    """player_id -> {role: window starts} for every role he is compared in,
+    his main role first.
+
+    One role per player forced hybrids into one group: Pedri (7 DM, 6 CM
+    starts) was compared only with DMs, Hato (7 FB, 6 CB) only with FBs, and
+    Güler -- 3 W, 3 WM, 2 CM, 2 AM -- only with CMs. A role he started at
+    least SECONDARY_SHARE of his window starts in (and SECONDARY_MIN_STARTS
+    times) is his as well: he is ranked in it, found by its searches, and
+    his own search covers it. At 30%, 281 of 1,852 players have a second
+    role; Rice (12 DM, 3 CM) and Otto (12 CB, 3 FB) stay single.
+    """
+    window = df[df.groupby("player_id").cumcount(ascending=False) < last_n]
+    starts = window.assign(grp=window["position"].map(ROLE_GROUPS)).dropna(subset=["grp"])
+    counts = starts[starts["grp"] != "GK"].groupby(["player_id", "grp"]).size()
+    totals = counts.groupby(level=0).sum()
+    out = {}
+    for pid, role in primary.dropna().items():
+        mine = counts.loc[pid].sort_values(ascending=False) if pid in totals.index else pd.Series()
+        roles = {role: int(mine.get(role, 0))}
+        roles.update({r: int(n) for r, n in mine.items() if r != role
+                      and n >= SECONDARY_MIN_STARTS and n / totals[pid] >= SECONDARY_SHARE})
+        out[pid] = roles
+    return pd.Series(out, dtype=object)
+
+
 def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
     """Most recent `last_n` matches per player, summed."""
     df = matches.copy()
@@ -247,6 +279,12 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
     )
 
     out["role"] = resolve_roles(df, last_n).reindex(out.index)
+    members = role_memberships(df, last_n, out["role"]).reindex(out.index)
+    out["roles"] = members.map(list, na_action="ignore")   # NaN: no role, dropped in build()
+    # Each role's share of his starts across them: how much of his search it gets.
+    out["role_weights"] = members.map(
+        lambda m: [n / sum(m.values()) for n in m.values()] if sum(m.values()) else [1.0] * len(m),
+        na_action="ignore")
     return out.reset_index()
 
 

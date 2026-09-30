@@ -16,10 +16,12 @@ export type Summary = {
   sp_pct: number | null
 }
 
-export type Result = Summary & { similarity: number; rank?: number }
+// `as`: the role the match was made in; its similarity is on that role's scale.
+export type Result = Summary & { similarity: number; as: string; rank?: number }
 
 export type Similar = {
   player: Summary
+  roles: string[] // main role first; a hybrid's list mixes them by his starts
   results: Result[]
   filters: string[]
   empty_reason: string | null
@@ -33,7 +35,7 @@ export type Bucket = {
   features: { feature: string; label: string; pct: number }[]
 }
 
-export type Profile = { player: Summary; profile: Bucket[] }
+export type Profile = { player: Summary; roles: string[]; profile: Bucket[] }
 
 export type CompareFeature = {
   feature: string
@@ -49,6 +51,7 @@ export type Comparison = {
   a: Summary
   b: Summary
   similarity: number | null
+  similarity_role: string | null // the shared role it was measured in
   features: CompareFeature[]
 }
 

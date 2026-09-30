@@ -15,6 +15,8 @@ from sklearn.neighbors import NearestNeighbors
 class ScoutIndex:
     def __init__(self, frame: pd.DataFrame, feature_cols: list[str] | None = None):
         self.frame = frame.reset_index(drop=True)
+        if "is_primary" not in self.frame.columns:
+            self.frame["is_primary"] = True
         self.feature_cols = feature_cols or frame.attrs.get("feature_cols")
         if not self.feature_cols:
             raise ValueError("no feature columns supplied")
@@ -32,57 +34,88 @@ class ScoutIndex:
             self._models[group] = model
             self._index_by_group[group] = sub.index.to_numpy()
 
+    @property
+    def players(self) -> pd.DataFrame:
+        """One row per player: the row for his main role."""
+        return self.frame[self.frame["is_primary"]]
+
     def lookup(self, player: str | int) -> pd.Series:
-        """A player's row: by player_id, or by name -- exact first, then substring."""
+        """A player's main-role row: by player_id, or by name -- exact first,
+        then substring."""
+        f = self.players
         if isinstance(player, (int, np.integer)):
-            matches = self.frame[self.frame["player_id"] == player]
+            matches = f[f["player_id"] == player]
             if matches.empty:
                 raise KeyError(f"player not found: {player!r}")
             return matches.iloc[0]
-        matches = self.frame[self.frame["player"].str.lower() == player.lower()]
+        matches = f[f["player"].str.lower() == player.lower()]
         if matches.empty:
-            matches = self.frame[
-                self.frame["player"].str.contains(player, case=False, na=False)
-            ]
+            matches = f[f["player"].str.contains(player, case=False, na=False)]
         if matches.empty:
             raise KeyError(f"player not found: {player!r}")
         return matches.iloc[0]
 
+    def rows(self, player: str | int) -> pd.DataFrame:
+        """Every row of a player -- one per role he is ranked in, main role first."""
+        row = self.lookup(player)
+        if "player_id" not in self.frame.columns:
+            return row.to_frame().T
+        mine = self.frame[self.frame["player_id"] == row["player_id"]]
+        return mine.sort_values("is_primary", ascending=False)
+
     def find(self, player: str | int, n: int = 10, **filters) -> pd.DataFrame:
         """Return the n most similar players to `player`.
+
+        A player in more than one role is searched in each, and each role
+        gets a share of the n in proportion to his starts there: Pedri, 7 DM
+        and 6 CM starts, gets 5 and 5. Scores from different roles aren't
+        ranked against each other -- against a group he isn't a regular in,
+        a player's vector is more extreme and his matches score higher (0.58
+        vs 0.55 on average over 281 hybrids), which let a minority role take
+        58% of the list. For the same reason the list is ordered by rank
+        within each role, interleaved by slots (DM #1, CM #1, DM #2, ...),
+        not by raw score. A candidate found through two roles counts once;
+        if a role runs short (strict filters), the others fill in. `as` is
+        the role a match was made in, and its similarity is on that role's scale.
 
         Optional filters: max_age, min_age, leagues (list), exclude_team (bool).
         """
         row = self.lookup(player)
-        group = row["position_group"]
-        model = self._models[group]
-        group_idx = self._index_by_group[group]
-
-        vec = row[self.feature_cols].to_numpy(dtype=float).reshape(1, -1)
-        k = min(len(group_idx), max(n * 6, 60))  # over-fetch, then filter
-        dist, idx = model.kneighbors(vec, n_neighbors=k)
-
-        out = self.frame.loc[group_idx[idx[0]]].copy()
-        out["similarity"] = 1 - dist[0]
+        mine = self.rows(player)
         # By id where there is one: two players can share a name.
-        if "player_id" in out.columns:
-            out = out[out["player_id"] != row["player_id"]]
-        else:
-            out = out[out["player"].str.lower() != row["player"].lower()]
+        key = "player_id" if "player_id" in self.frame.columns else "player"
+        per_role = []
+        for _, r in mine.iterrows():
+            group = r["position_group"]
+            group_idx = self._index_by_group[group]
+            vec = r[self.feature_cols].to_numpy(dtype=float).reshape(1, -1)
+            k = min(len(group_idx), max(n * 6, 60))  # over-fetch, then filter
+            dist, idx = self._models[group].kneighbors(vec, n_neighbors=k)
+            hits = self.frame.loc[group_idx[idx[0]]].copy()
+            # The frame's attrs hold a DataFrame; concat compares attrs and
+            # can't compare DataFrames. Results don't need them.
+            hits.attrs = {}
+            hits["similarity"] = 1 - dist[0]
+            hits["as"] = group
+            hits = _filter(hits[hits[key] != row[key]], row, filters)
+            per_role.append(hits.sort_values("similarity", ascending=False, kind="stable"))
 
-        # Age filters apply to age TODAY, not age during the season -- a
-        # scout searching "under 23" means now, not two seasons ago.
-        age_col = "age_now" if "age_now" in out.columns else "age"
-        if filters.get("max_age"):
-            out = out[pd.to_numeric(out[age_col], errors="coerce") <= filters["max_age"]]
-        if filters.get("min_age"):
-            out = out[pd.to_numeric(out[age_col], errors="coerce") >= filters["min_age"]]
-        if filters.get("leagues"):
-            out = out[out["league"].isin(filters["leagues"])]
-        if filters.get("exclude_team"):
-            out = out[out["team"] != row["team"]]
+        weights = mine["role_weight"] if "role_weight" in mine.columns else [1.0] * len(mine)
+        taken, picks = set(), []
+        for hits, slots in zip(per_role, _allocate(n, list(weights))):
+            fresh = hits[~hits[key].isin(taken)].head(slots).copy()
+            fresh["_order"] = (np.arange(len(fresh)) + 0.5) / max(slots, 1)
+            taken.update(fresh[key])
+            picks.append(fresh)
+        short = n - sum(len(p) for p in picks)
+        if short > 0:
+            rest = pd.concat(per_role).sort_values("similarity", ascending=False, kind="stable")
+            rest = rest[~rest[key].isin(taken)].drop_duplicates(key).head(short).copy()
+            rest["_order"] = 1 + np.arange(len(rest))   # after every slotted pick
+            picks.append(rest)
+        out = pd.concat(picks).sort_values("_order", kind="stable")
 
-        cols = [c for c in ["player_id", "player", "team", "league", "pos", "role", "age",
+        cols = [c for c in ["player_id", "player", "team", "league", "pos", "role", "as", "age",
                             "age_now", "minutes", "matches_in_window",
                             "current_90s", "total_90s", "similarity",
                             "npxg90", "xa90", "sp_90", "sp_ch100", "sp_pct"]
@@ -105,3 +138,32 @@ class ScoutIndex:
         closest = diff.nsmallest(top, "gap").assign(kind="shared")
         furthest = diff.nlargest(top, "gap").assign(kind="differs")
         return pd.concat([closest, furthest], ignore_index=True)
+
+
+def _filter(out: pd.DataFrame, row: pd.Series, filters: dict) -> pd.DataFrame:
+    # Age filters apply to age TODAY, not age during the season -- a scout
+    # searching "under 23" means now, not two seasons ago.
+    age_col = "age_now" if "age_now" in out.columns else "age"
+    if filters.get("max_age"):
+        out = out[pd.to_numeric(out[age_col], errors="coerce") <= filters["max_age"]]
+    if filters.get("min_age"):
+        out = out[pd.to_numeric(out[age_col], errors="coerce") >= filters["min_age"]]
+    if filters.get("leagues"):
+        out = out[out["league"].isin(filters["leagues"])]
+    if filters.get("exclude_team"):
+        out = out[out["team"] != row["team"]]
+    return out
+
+
+def _allocate(n: int, weights: list[float]) -> list[int]:
+    """Split n slots by weight (largest remainder); each role gets one if n allows."""
+    w = np.asarray(weights, dtype=float)
+    raw = n * w / w.sum()
+    slots = np.floor(raw).astype(int)
+    for i in np.argsort(-(raw - slots), kind="stable")[: n - slots.sum()]:
+        slots[i] += 1
+    if n >= len(slots):
+        while (slots == 0).any():
+            slots[np.argmax(slots)] -= 1
+            slots[np.argmin(slots)] += 1
+    return slots.tolist()

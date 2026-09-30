@@ -76,11 +76,46 @@ def attach_understat(df: pd.DataFrame, season: str) -> pd.DataFrame:
     return df
 
 
-def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
-    """Percentile within role, centre at zero, weight buckets equally."""
-    buckets = bucket_map()
+def _rank_against_regulars(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
+    """Percentile of every row within its group's regulars (main-role rows).
 
-    ranked = df.groupby("role")[feature_cols].rank(pct=True)
+    A hybrid's second-role row is placed on that group's scale without
+    joining it. Letting part-timers into the scale moved everyone: the DM
+    group gained ~60 CM-first players, and Rodri, no hybrid, changed 7 of 10
+    neighbours. This way a regular's percentiles are exactly what they were.
+    """
+    primary = df["is_primary"]
+    ranked = df[primary].groupby("position_group")[feature_cols].rank(pct=True)
+    parts = [ranked]
+    for group, rows in df[~primary].groupby("position_group"):
+        ref = df.loc[primary & (df["position_group"] == group), feature_cols]
+        out = pd.DataFrame(index=rows.index, columns=feature_cols, dtype=float)
+        for c in feature_cols:
+            r = np.sort(ref[c].dropna().to_numpy())
+            x = rows[c].to_numpy(dtype=float)
+            if len(r):
+                lo, hi = np.searchsorted(r, x, "left"), np.searchsorted(r, x, "right")
+                out[c] = np.where(np.isnan(x), np.nan, (lo + 0.5 * (hi - lo)) / len(r))
+        parts.append(out)
+    return pd.concat(parts).loc[df.index]
+
+
+def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
+    """Percentile within role, centre at zero, weight buckets equally.
+
+    One row per role a player belongs to (features_events.role_memberships):
+    a hybrid is ranked against each of his groups. `position_group` is the
+    group a row is ranked in, `role` stays his main role, and `is_primary`
+    marks the main-role row.
+    """
+    buckets = bucket_map()
+    roles = df["roles"] if "roles" in df.columns else df["role"].map(lambda r: [r])
+    weights = df["role_weights"] if "role_weights" in df.columns else roles.map(lambda r: [1.0])
+    df = (df.assign(position_group=roles, role_weight=weights)
+          .explode(["position_group", "role_weight"]).reset_index(drop=True))
+    df["role_weight"] = df["role_weight"].astype(float)
+    df["is_primary"] = df["position_group"] == df["role"]
+    ranked = _rank_against_regulars(df, feature_cols)
 
     # Nothing should be NaN by now: success ratios are shrunk toward the role
     # rate rather than left empty when a player never tried. Anything that
@@ -103,12 +138,12 @@ def style_frame(df: pd.DataFrame, feature_cols: list[str]) -> pd.DataFrame:
     weighted = centred.mul(weights, axis=1)
 
     meta_cols = [c for c in ("player_id", "player", "team", "league", "role", "age",
-                             "minutes", "matches_in_window") if c in df.columns]
+                             "minutes", "matches_in_window", "position_group",
+                             "is_primary", "role_weight") if c in df.columns]
     out = pd.concat(
         [df[meta_cols].reset_index(drop=True), weighted.reset_index(drop=True)], axis=1
     )
     # ScoutIndex groups on position_group and prints a `pos` column.
-    out["position_group"] = out["role"]
     out["pos"] = out["role"]
     out.attrs["feature_cols"] = feature_cols
     out.attrs["percentiles"] = pd.concat(

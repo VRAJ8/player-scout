@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 
 from scout.pipeline_events import build_index, load_matches
-from scout.search import BUCKET_LABELS, compare, percentiles, search
+from scout.search import BUCKET_LABELS, compare, percentiles, search, similarity
 from scout.similarity import ScoutIndex
 
 log = logging.getLogger(__name__)
@@ -39,9 +39,9 @@ def load() -> tuple[ScoutIndex, dict]:
                         matches=matches)
     dates = pd.to_datetime(matches["date"], errors="coerce")
     meta = {
-        "players": len(index.frame),
-        "roles": index.frame["role"].value_counts().to_dict(),
-        "leagues": sorted(index.frame["league"].dropna().unique().tolist()),
+        "players": len(index.players),
+        "roles": index.players["role"].value_counts().to_dict(),
+        "leagues": sorted(index.players["league"].dropna().unique().tolist()),
         "seasons": sorted(matches["season"].dropna().astype(str).unique().tolist()),
         "matches": int(matches["game_id"].nunique()),
         "latest_match": dates.max().date().isoformat() if dates.notna().any() else None,
@@ -79,7 +79,7 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
     async def lifespan(app: FastAPI):
         if index is None:
             app.state.index, app.state.meta = load()
-            log.info("index ready: %d players", len(app.state.index.frame))
+            log.info("index ready: %d players", len(app.state.index.players))
         else:
             app.state.index, app.state.meta = index, meta or {}
         yield
@@ -103,7 +103,7 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
     def find_players(request: Request, q: str = Query(..., min_length=2),
                      limit: int = Query(12, ge=1, le=50)) -> list[dict]:
         """Name search, accent-insensitive: 'vinicius' finds Vinícius Júnior."""
-        f = idx(request).frame
+        f = idx(request).players
         names = f["player"].map(_fold)
         needle = _fold(q)
         hit = f[names.str.contains(needle, regex=False)].copy()
@@ -124,7 +124,8 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
              "features": records(g[["feature", "label", "pct"]])}
             for b, g in pct.groupby("bucket", sort=False)
         ]
-        return {"player": summary(row), "profile": profile}
+        roles = ix.rows(player_id)["position_group"].tolist()
+        return {"player": summary(row), "roles": roles, "profile": profile}
 
     @app.get("/api/players/{player_id}/similar")
     def similar(request: Request, player_id: int,
@@ -136,21 +137,19 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
         row_or_404(ix, player_id)
         found = search(ix, player_id, n=n, max_age=max_age,
                        set_pieces=set_pieces, level=level)
-        return {"player": summary(found.player), "results": records(found.results),
+        return {"player": summary(found.player), "roles": ix.rows(player_id)["position_group"].tolist(),
+                "results": records(found.results),
                 "filters": found.filters, "empty_reason": found.empty_reason,
                 "notes": found.notes}
 
     @app.get("/api/compare")
     def get_compare(request: Request, a: int, b: int) -> dict:
-        """Two players feature by feature, and their similarity if same role."""
+        """Two players feature by feature, and their similarity in a role they share."""
         ix = idx(request)
         ra, rb = row_or_404(ix, a), row_or_404(ix, b)
-        sim = None
-        if ra["position_group"] == rb["position_group"]:
-            va = ra[ix.feature_cols].to_numpy(dtype=float)
-            vb = rb[ix.feature_cols].to_numpy(dtype=float)
-            sim = round(float(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb))), 4)
-        return {"a": summary(ra), "b": summary(rb), "similarity": sim,
+        sim, role = similarity(ix, a, b)
+        return {"a": summary(ra), "b": summary(rb),
+                "similarity": None if sim is None else round(sim, 4), "similarity_role": role,
                 "features": records(compare(ix, a, b))}
 
     if WEB_DIST.exists():
