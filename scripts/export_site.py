@@ -6,8 +6,9 @@
 
 The deployed site searches in the browser (web/src/engine), so it needs no
 server. This writes the style vectors, percentiles and summaries it searches,
-plus each player's place on the style map. Derived numbers only. The files
-are gitignored -- `vercel deploy` uploads them from here.
+each player's place on the style map, and his touch map over the same
+window (touches.json, loaded by player pages only). Derived numbers only. The
+files are gitignored -- `vercel deploy` uploads them from here.
 
 --parity also writes web/.parity/expected.json (scout.search's answers for
 every player, with and without filters); `npm run test:parity --prefix web`
@@ -29,7 +30,8 @@ from sklearn.manifold import TSNE
 from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, load
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
-from scout.site_export import bundle, expected
+from scout.site_export import bundle, expected, touches
+from scout.touchmap import window_grids
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 OUT = WEB / "public" / "data"
@@ -70,9 +72,10 @@ def main() -> None:
 
     t = time.time()
     index, meta = load()
-    players = build(load_matches(None), last_n=LAST_N, min_minutes=MIN_MINUTES,
-                    min_starts=MIN_STARTS)
+    matches = load_matches(None)
+    players = build(matches, last_n=LAST_N, min_minutes=MIN_MINUTES, min_starts=MIN_STARTS)
     data = bundle(index, meta, universe(players))
+    data["touches"] = touches(window_grids(matches, LAST_N, [p["player_id"] for p in data["players"]]))
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, doc in data.items():

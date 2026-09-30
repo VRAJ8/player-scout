@@ -42,6 +42,7 @@ scout/pipeline_events.py   percentile within role -> centre -> weight -> index
 scout/similarity.py        cosine nearest neighbours, one index per role
 scout/set_pieces.py        set-piece duty + quality, shown beside results
 scout/search.py            filters (--set-pieces, --level), profiles, comparisons
+scout/touchmap.py          touch counts on a pitch grid over the style window (site heatmaps)
 scripts/scout.py           CLI
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
@@ -210,8 +211,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    URL); it picks up new data without a restart. Now becoming a public
    portfolio site, static on Vercel (see "Portfolio site" below): 1. data
    export + browser engine (done), 2. site foundation and motion design
-   (done), 3. player universe (done) and deeper player pages (radar,
-   neighbour web, touch heatmaps), 4. story landing page, 5. deploy.
+   (done), 3. player universe and player pages (radar, touch heatmap,
+   neighbour web) (done), 4. story landing page, 5. deploy.
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -221,7 +222,11 @@ The site (`web/`) is static and searches in the browser -- see "Portfolio
 site". Routes: `/` landing, `/explore`, `/player/:id` (filters and the
 comparison in the query string: `?sp=&level=&age=&n=&vs=`), `/universe` (every
 player on the style map, `?p=` selects one; `web/src/components/universe/`:
-Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). Motion: `motion`
+Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). A player page
+shows his trait groups as a radar, where he touches the ball (heatmap with
+shares by third and lane), and his list as a web (`web/src/components/viz/`);
+the comparison drawer overlays both players on the radar and puts their
+heatmaps side by side. Motion: `motion`
 (Framer Motion) for components and page transitions, Lenis smooth scroll,
 GSAP + ScrollTrigger for scroll scenes; all off under prefers-reduced-motion
 (`<MotionConfig reducedMotion="user">`, Lenis skipped). Fonts self-hosted via
@@ -257,7 +262,7 @@ A static site on Vercel: no server. `scripts/export_site.py` writes the index
 to `web/public/data/` (gitignored; `vercel deploy` uploads it):
 `players.json` (summaries, roles, within-role percentiles, style-map
 position), `vectors.json` (one weighted style vector per player-role row),
-`meta.json`. The style map is t-SNE on the raw features standardized across
+`meta.json`, and `touches.json` (loaded by player pages only). The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
 own scale -- so roles form regions and hybrids sit between them. It lays
 itself out from attack to defence along x (strikers -0.80, centre-backs
@@ -266,6 +271,18 @@ to keep that direction, and the universe page labels the axis. Map distance
 only approximates similarity: a player's matches come from the within-role
 index and can sit far apart on the map.
 
+Touch maps (`scout/touchmap.py`) count every isTouch event on an 18 x 12
+grid over each player's style window -- `features_events.window_matches`,
+the rows his features are summed over, so the heatmap shows the matches the
+search saw. The export fails if a window match has no cached JSON or a grid
+doesn't sum to the touches his window counted (all 1,852 agree; ~16 s for
+~2,000 matches). Opta y runs from the right touchline (0) to the left (100):
+left-backs average 81. `touches.json` holds, per player, his touch count,
+one character per cell (62 levels of his busiest cell; rows from his left
+touchline, attacking right) and exact shares by third and lane -- 491 kB,
+246 kB gzipped. Eye test: Davies 78% down the left, Olise 75% right and 68%
+in the final third, van Dijk 3% on the right, Rodri 61% in the middle third.
+
 `web/src/engine/engine.ts` is a TypeScript port of `scout/search.py` and
 `ScoutIndex.find` that runs on that bundle in the browser. It must answer
 exactly as Python does:
@@ -273,7 +290,9 @@ exactly as Python does:
   bundle plus scout.search's answers to `web/tests/fixtures/synthetic.json`;
   `npm test --prefix web` checks the engine against it, and
   `tests/test_site_export.py` fails if the fixture is stale -- so a change to
-  the Python search forces the TypeScript one to follow.
+  the Python search forces the TypeScript one to follow. The same file writes
+  `web/tests/fixtures/touches.json` (a touch map with cells in known places)
+  for the heatmap decoder's test.
 - Real data, locally: `python scripts/export_site.py --parity && npm run
   test:parity --prefix web` -- all 1,852 players x 5 filter settings, 9,260
   answers, identical. Getting there found two export bugs: role weights

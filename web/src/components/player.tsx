@@ -6,6 +6,8 @@ import type { Filters as F, Hit, PlayerRec, SearchResult } from '../engine/engin
 import { dash, league, num, ordinal, ROLE_NAMES } from '../format'
 import { Bar, Counter } from './fx'
 import { EASE } from './ease'
+import { PlayerHeatmap } from './viz/Heatmap'
+import { Radar, type RadarSeries } from './viz/Radar'
 
 export function Tiles({ p }: { p: PlayerRec }) {
   return (
@@ -67,6 +69,24 @@ export function Profile({ p }: { p: PlayerRec }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** His trait groups as a radar; with `b`, the comparison drawn over it. */
+export function StyleRadar({ a, b }: { a: PlayerRec; b?: PlayerRec }) {
+  const engine = useEngine()
+  if (!engine) return null
+  const pa = profile(engine, a)
+  const series: RadarSeries[] = [{ name: a.player, values: pa.map((x) => x.pct), tone: 'a' }]
+  if (b) series.push({ name: b.player, values: profile(engine, b).map((x) => x.pct), tone: 'b' })
+  return (
+    <figure className="radar-figure">
+      <Radar axes={pa.map((x) => x.label)} series={series} />
+      <figcaption className="radar-key small faint">
+        {b && <><span className="swatch a" /> {a.player} <span className="swatch b" /> {b.player} · </>}
+        dashed ring: the {a.role === b?.role || !b ? a.role : 'role'} median
+      </figcaption>
+    </figure>
   )
 }
 
@@ -227,6 +247,13 @@ export function CompareDrawer({ a, b, onClose }: { a: PlayerRec; b: PlayerRec; o
           <Stat label="Set pieces" value={`${num(a.sp_ch100, 1)} · ${num(b.sp_ch100, 1)}`} detail="chances per 100 deliveries" />
         </div>
         {a.role !== b.role && <p className="note">Different roles: each is ranked against his own ({a.role} vs {b.role}).</p>}
+        <h3 className="section-title">Style shape <span className="small">trait groups, percentile within role</span></h3>
+        <StyleRadar a={a} b={b} />
+        <h3 className="section-title">On the pitch <span className="small">touches, last 15 matches each</span></h3>
+        <div className="compare-heat">
+          <PlayerHeatmap id={a.player_id} name={a.player} />
+          <PlayerHeatmap id={b.player_id} name={b.player} tone="b" />
+        </div>
         <div className="compare-lists">
           <FeatureList title="Most alike" items={byGap.slice(0, 6)} />
           <FeatureList title="Biggest differences" items={byGap.slice(-6).reverse()} />

@@ -248,8 +248,9 @@ def role_memberships(df: pd.DataFrame, last_n: int, primary: pd.Series) -> pd.Se
     return pd.Series(out, dtype=object)
 
 
-def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
-    """Most recent `last_n` matches per player, summed."""
+def _windowed(matches: pd.DataFrame, last_n: int) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """(every match sorted by player and kickoff, each player's last `last_n`
+    of them, the column they were sorted by)."""
     df = matches.copy()
 
     order = "date" if "date" in df.columns and df["date"].notna().any() else "game_id"
@@ -258,7 +259,19 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
                     "only approximately chronological")
     df = df.sort_values(["player_id", order])
     df["_rank"] = df.groupby("player_id").cumcount(ascending=False)
-    window = df[df["_rank"] < last_n]
+    return df, df[df["_rank"] < last_n], order
+
+
+def window_matches(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
+    """Each player's last `last_n` match rows: the window every feature is
+    summed over. Anything else drawn from "his recent matches" (the site's
+    touch maps) should use exactly these."""
+    return _windowed(matches, last_n)[1]
+
+
+def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
+    """Most recent `last_n` matches per player, summed."""
+    df, window, order = _windowed(matches, last_n)
 
     present_counts = [c for c in COUNT_COLS + UNDERSTAT_COLS if c in window.columns]
     agg = {c: "sum" for c in present_counts}

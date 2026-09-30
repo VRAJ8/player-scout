@@ -3,6 +3,7 @@
 import { animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { EASE } from './ease'
+import { PITCH_LINES } from './pitch'
 
 /** Fades and rises into view, once. */
 export function Reveal({ children, delay = 0, y = 28, className, as = 'div' }: {
@@ -67,20 +68,9 @@ export function Counter({ value, decimals = 0, duration = 1.6, className }: {
 export function Pitch({ className, delay = 0, duration = 2.2, strokeWidth = 0.35 }: {
   className?: string; delay?: number; duration?: number; strokeWidth?: number
 }) {
-  const lines = [
-    'M0,0 H105 V68 H0 Z',                          // touchlines and goal lines
-    'M52.5,0 V68',                                 // halfway line
-    'M52.5,24.85 a9.15,9.15 0 1,0 0.001,0',        // centre circle
-    'M0,13.84 H16.5 V54.16 H0',                    // left penalty area
-    'M105,13.84 H88.5 V54.16 H105',                // right penalty area
-    'M0,24.84 H5.5 V43.16 H0',                     // left six-yard box
-    'M105,24.84 H99.5 V43.16 H105',                // right six-yard box
-    'M16.5,26.69 a9.15,9.15 0 0,1 0,14.62',        // left D
-    'M88.5,26.69 a9.15,9.15 0 0,0 0,14.62',        // right D
-  ]
   return (
     <svg className={className} viewBox="-1 -1 107 70" fill="none" aria-hidden="true">
-      {lines.map((d, i) => (
+      {PITCH_LINES.map((d, i) => (
         <motion.path
           key={i}
           d={d}

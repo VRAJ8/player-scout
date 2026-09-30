@@ -20,10 +20,12 @@ import pandas as pd
 
 from scout.features_events import feature_columns
 from scout.pipeline_events import style_frame
-from scout.site_export import QUERIES, bundle, expected
+from scout.site_export import QUERIES, bundle, expected, touches
 from scout.similarity import ScoutIndex
+from scout.touchmap import GRID_X, GRID_Y
 
 PATH = Path(__file__).resolve().parent.parent / "web" / "tests" / "fixtures" / "synthetic.json"
+TOUCH_PATH = PATH.parent / "touches.json"
 N = 5
 
 
@@ -70,7 +72,27 @@ def build() -> dict:
                                                          queries, n=N)}
 
 
+def touch_fixture() -> dict:
+    """A touch map with cells in known places, for the site's decoder
+    (web/tests/touches.test.ts): where each should land when drawn attacking
+    to the right, his left touchline at the top."""
+    g = np.zeros((GRID_Y, GRID_X), dtype=int)
+    g[0, 0] = 2                     # Opta y low -- his right touchline -- by his own goal
+    g[GRID_Y - 1, GRID_X - 1] = 8   # his left touchline, by the opponent's goal
+    g[3, 9] = 4
+    return {
+        "doc": touches({1: g}),
+        "expect": {"id": 1, "n": 14, "zeros": GRID_X * GRID_Y - 3, "cells": [
+            {"row": GRID_Y - 1, "col": 0, "value": 2 / 8},
+            {"row": 0, "col": GRID_X - 1, "value": 1.0},
+            {"row": GRID_Y - 1 - 3, "col": 9, "value": 0.5},
+        ]},
+    }
+
+
 if __name__ == "__main__":
     PATH.parent.mkdir(parents=True, exist_ok=True)
     PATH.write_text(json.dumps(build(), ensure_ascii=False, indent=0, sort_keys=True))
     print(f"wrote {PATH}")
+    TOUCH_PATH.write_text(json.dumps(touch_fixture(), indent=0, sort_keys=True))
+    print(f"wrote {TOUCH_PATH}")
