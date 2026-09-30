@@ -74,8 +74,11 @@ scripts/scout.py           CLI
   passes had been counted twice). Penalties and set-piece xA stay out.
 - Results show npxg90 / xa90 raw beside the similarity: style and level
   come apart. Kane's closest style match, Griezmann, has 0.37 npxG/90 to
-  Kane's 0.77. The pipeline stops if Understat covers <95% of a season's
-  minutes.
+  Kane's 0.77. `--level [PCT]` keeps, of the 30 closest, those at PCT% (80)
+  of his npxG + open-play xA per 90: Kane -> Raphinha, Mbappé, Adeyemi,
+  Lautaro. It combines with `--set-pieces` (Bruno -> Thauvin, Dybala). For
+  a player below his role's median output it says the bar is low. The
+  pipeline stops if Understat covers <95% of a season's minutes.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -96,6 +99,7 @@ python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
 python scripts/scout.py "Declan Rice" --set-pieces      # of his 30 closest, top-30% deliverers
+python scripts/scout.py "Harry Kane" --level            # of his 30 closest, 80%+ of his npxG+xA
 ```
 
 Long runs: one league per process, detached, with the watchdog alongside:
@@ -169,13 +173,11 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    Pedri and de Jong sit in DM.
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-3. A level filter to go with the style search, like --set-pieces: e.g. of
-   the 30 closest, only those at Kane's npxG/90 or above.
-4. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
+3. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
    Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
    matches with ads blocked, vs ~1 per 40 without; soccerdata usually
    recovers, the watchdog covers the rest).
-5. Then the web app: FastAPI over `build_index()`, React front end.
+4. Then the web app: FastAPI over `build_index()`, React front end.
 
 ## Working rules
 
