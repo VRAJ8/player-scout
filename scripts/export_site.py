@@ -7,8 +7,9 @@
 The deployed site searches in the browser (web/src/engine), so it needs no
 server. This writes the style vectors, percentiles and summaries it searches,
 each player's place on the style map, and his touch map over the same
-window (touches.json, loaded by player pages only), and the transfer test's
-summary (travel.json, scout/travel.py). Derived numbers only. The
+window (touches.json, loaded by player pages only), each completed season's
+profile (seasons.json, scout/seasons.py, player pages too), and the transfer
+test's summary (travel.json, scout/travel.py). Derived numbers only. The
 files are gitignored -- `vercel deploy` uploads them from here.
 
 --parity also writes web/.parity/expected.json (scout.search's answers for
@@ -29,9 +30,10 @@ import pandas as pd
 from sklearn.manifold import TSNE
 
 from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, load
+from scout.config import DATA_PROCESSED
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
-from scout import travel
+from scout import seasons, travel
 from scout.site_export import bundle, expected, touches
 from scout.touchmap import window_grids
 
@@ -84,6 +86,10 @@ def main() -> None:
         data["travel"] = travel.site_summary(transitions)
     else:
         print("travel.json skipped: it needs two completed seasons (scout/travel.py SEASONS)")
+    # Player pages' season by season, for the seasons that have data.
+    done = [s for s in travel.SEASONS if (DATA_PROCESSED / f"player_matches_{s}.parquet").exists()]
+    if done:
+        data["seasons"] = seasons.site_seasons([p["player_id"] for p in data["players"]], done)
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, doc in data.items():

@@ -57,8 +57,3 @@ export function useTravel(): Travel | null {
   }, [])
   return doc
 }
-
-/** "2425" -> "2024/25" */
-export function seasonName(s: string): string {
-  return `20${s.slice(0, 2)}/${s.slice(2)}`
-}

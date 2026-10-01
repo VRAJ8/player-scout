@@ -5,6 +5,7 @@ import { Reveal, SplitWords } from '../components/fx'
 import { EASE } from '../components/ease'
 import { CompareDrawer, Filters, Profile, Results, StyleRadar, Tiles, type FilterState } from '../components/player'
 import { SearchBox } from '../components/SearchBox'
+import { SeasonBySeason } from '../components/Seasons'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
 import { useTitle } from '../components/title'
@@ -127,6 +128,14 @@ export default function Player() {
               : <p className="muted small">{result.emptyReason ?? 'No matches to draw.'}</p>}
           </Reveal>
         </section>
+
+        <Reveal className="panel seasons-panel">
+          <header className="viz-head">
+            <p className="eyebrow">Over time</p>
+            <h2 className="viz-title">Season by season</h2>
+          </header>
+          <SeasonBySeason engine={engine} player={player} key={player.player_id} />
+        </Reveal>
       </div>
       <AnimatePresence>
         {other && <CompareDrawer key={other.player_id} a={player} b={other} onClose={() => setVs(null)} />}

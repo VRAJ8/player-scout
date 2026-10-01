@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/VRAJ8/player-scout/actions/workflows/tests.yml/badge.svg)](https://github.com/VRAJ8/player-scout/actions/workflows/tests.yml)
 
-**Give it a player, it finds the players who play like him** — 1,852 players
+**Give it a player, it finds the players who play like him** — 1,865 players
 across the Premier League, La Liga, Serie A, Bundesliga and Ligue 1, compared
 on their last 15 matches.
 
@@ -41,9 +41,10 @@ inverted wingers who create. It works that out from the events.
   their style shapes overlaid and their touch maps side by side.
 - **A public site that searches in your browser.** The index is exported as
   static data and a TypeScript port of the search runs client-side, checked
-  against Python on all 9,260 answers (1,852 players × 5 filter settings).
-  Every player on one style map; player pages with a radar, a touch heatmap
-  and his matches as a web; and a scroll-told story of how it works.
+  against Python on all 9,325 answers (1,865 players × 5 filter settings).
+  Every player on one style map; player pages with a radar, a touch heatmap,
+  his matches as a web and his style season by season since 2023/24; and a
+  scroll-told story of how it works.
 - **A command-line tool**, and a FastAPI app for local use that picks up new
   data without a restart.
 
@@ -226,6 +227,7 @@ scout/search.py              filters, profiles, comparisons (CLI and API)
 scout/touchmap.py            touch counts on a pitch grid, for the heatmaps
 scout/site_export.py         the static bundle the site searches
 scout/travel.py              does style travel? movers against stayers, season to season
+scout/seasons.py             each completed season's profile, for the player pages
 scripts/export_site.py       index -> web/public/data
 api/main.py                  FastAPI, with live reload (optional)
 web/src/engine/              the search, ported to TypeScript
@@ -255,8 +257,6 @@ not affiliated with either site.
 
 ## Next
 
-- Seasons in the app: each player's style season by season, now that three
-  past seasons are in.
 - More leagues — the pipeline is league-agnostic.
 - Comparable-transfer valuation: price a player off what his nearest
   neighbours sold for.
