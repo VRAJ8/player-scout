@@ -149,8 +149,33 @@ what's above exists because of these:
   match.
 
 Every one of these has a test that fails if it comes back, checked by
-reintroducing the bug. 91 Python tests, the browser engine's tests and the
+reintroducing the bug. 105 Python tests, the browser engine's tests and the
 front-end build run in CI on every pull request.
+
+## Does style travel?
+
+A similarity engine could just be measuring the team around a player. To
+check, the index is built on one season and on the next, separately, and
+every player in both is asked: does his new profile pick out his old one
+among everyone in his role (about 370 players)? Over two changes of season
+(2023/24 → 2024/25 → 2025/26):
+
+| | players | old self comes first | median rank of old self |
+|---|---|---|---|
+| stayed at their club | 1,286 | 22% | 7th |
+| changed club | 352 | 10% | 20th |
+| by chance | | 0.3% | ~185th |
+
+Changing club halves how often a player finds himself, but he still does so
+33 times more often than chance: the engine mostly measures the player, and
+partly his team. Mbappé's 2024/25 at Real Madrid picks out his 2023/24 at
+PSG first among 246 strikers. Passing volume follows the team most — pass
+accuracy's rank correlation across seasons falls from 0.73 for players who
+stayed to 0.43 for players who moved — while take-ons, crosses and passes
+into the box go with the player. Measuring passing relative to teammates
+was tried and didn't earn its place: it helped movers a little and cost
+stayers a little. The landing page shows the result, and
+`scripts/style_travel.py` prints the full report.
 
 ## Running it
 
@@ -198,6 +223,7 @@ scout/set_pieces.py          set-piece duty and quality
 scout/search.py              filters, profiles, comparisons (CLI and API)
 scout/touchmap.py            touch counts on a pitch grid, for the heatmaps
 scout/site_export.py         the static bundle the site searches
+scout/travel.py              does style travel? movers against stayers, season to season
 scripts/export_site.py       index -> web/public/data
 api/main.py                  FastAPI, with live reload (optional)
 web/src/engine/              the search, ported to TypeScript
@@ -227,8 +253,8 @@ not affiliated with either site.
 
 ## Next
 
-- Backfill 2024/25 to test whether the similarity measures the player or his
-  team: players who changed clubs should still match themselves.
+- Seasons in the app: each player's style season by season, now that three
+  past seasons are in.
 - More leagues — the pipeline is league-agnostic.
 - Comparable-transfer valuation: price a player off what his nearest
   neighbours sold for.

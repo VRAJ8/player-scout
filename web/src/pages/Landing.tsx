@@ -10,6 +10,7 @@ import { useTitle } from '../components/title'
 import { CaseFiles } from '../components/story/CaseFiles'
 import { Pipeline } from '../components/story/Pipeline'
 import { Story } from '../components/story/Story'
+import { Travel } from '../components/story/Travel'
 
 const EXAMPLES = ['Declan Rice', 'Harry Kane', 'Lamine Yamal', 'Virgil van Dijk', 'Bruno Fernandes', 'Pedri']
 
@@ -116,6 +117,8 @@ export default function Landing() {
         : <div className="wrap story-skeleton"><div className="skeleton" /></div>}
 
       <CaseFiles />
+
+      <Travel meta={meta} engine={engine} />
 
       <Pipeline meta={meta} />
 

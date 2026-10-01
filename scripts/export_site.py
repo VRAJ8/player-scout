@@ -7,7 +7,8 @@
 The deployed site searches in the browser (web/src/engine), so it needs no
 server. This writes the style vectors, percentiles and summaries it searches,
 each player's place on the style map, and his touch map over the same
-window (touches.json, loaded by player pages only). Derived numbers only. The
+window (touches.json, loaded by player pages only), and the transfer test's
+summary (travel.json, scout/travel.py). Derived numbers only. The
 files are gitignored -- `vercel deploy` uploads them from here.
 
 --parity also writes web/.parity/expected.json (scout.search's answers for
@@ -30,6 +31,7 @@ from sklearn.manifold import TSNE
 from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, load
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
+from scout import travel
 from scout.site_export import bundle, expected, touches
 from scout.touchmap import window_grids
 
@@ -76,6 +78,12 @@ def main() -> None:
     players = build(matches, last_n=LAST_N, min_minutes=MIN_MINUTES, min_starts=MIN_STARTS)
     data = bundle(index, meta, universe(players))
     data["touches"] = touches(window_grids(matches, LAST_N, [p["player_id"] for p in data["players"]]))
+    # The landing page's transfer test: do movers still match themselves?
+    transitions = travel.run()
+    if transitions:
+        data["travel"] = travel.site_summary(transitions)
+    else:
+        print("travel.json skipped: it needs two completed seasons (scout/travel.py SEASONS)")
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, doc in data.items():

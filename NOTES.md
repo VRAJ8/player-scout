@@ -43,6 +43,7 @@ scout/similarity.py        cosine nearest neighbours, one index per role
 scout/set_pieces.py        set-piece duty + quality, shown beside results
 scout/search.py            filters (--set-pieces, --level), profiles, comparisons
 scout/touchmap.py          touch counts on a pitch grid over the style window (site heatmaps)
+scout/travel.py            does style travel? movers vs stayers, season to season (report + site)
 scripts/scout.py           CLI
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
@@ -115,7 +116,7 @@ python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season f
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
 pytest -q                                               # tests, synthetic data, ~1 s
 python scripts/export_site.py                           # index -> web/public/data (the site's data)
-python scripts/style_travel.py                          # do movers still match themselves? (2024/25 -> 2025/26)
+python scripts/style_travel.py                          # do movers still match themselves? (every completed change of season)
 npm run dev --prefix web                                # the site on :5173, no API needed
 npm test --prefix web                                   # browser engine vs scout.search
 uvicorn api.main:app --reload                           # JSON API on :8000 (/docs), optional
@@ -344,7 +345,12 @@ player (the first of Olise, Yamal, Bruno, Pedri in the data): his touches
 arrive on a pitch as you scroll (dots sampled from his touch map, not
 events), become his heatmap, his trait bars, his radar, then his closest
 matches on the style map. Then "what the checks caught" (eight bugs from
-this file, as case files that scroll sideways) and the pipeline
+this file, as case files that scroll sideways), "the transfer test" (does
+style travel? `Travel.tsx`: how often a player's old self is among his k
+closest, stayers vs movers vs chance, with a slider; trait groups as
+stayer -> mover dumbbells; three transfers picked by rule, not by hand --
+the most-played mover who finds himself, the one now closest to a player
+from his new club, the one furthest from himself) and the pipeline
 (`web/src/components/story/`). Every page is its own chunk (`React.lazy`), so
 GSAP loads with the landing page and d3 with the universe. Motion: `motion`
 (Framer Motion) for components and page transitions, Lenis smooth scroll,
@@ -382,7 +388,9 @@ A static site on Vercel: no server. `scripts/export_site.py` writes the index
 to `web/public/data/` (gitignored; `vercel deploy` uploads it):
 `players.json` (summaries, roles, within-role percentiles, style-map
 position), `vectors.json` (one weighted style vector per player-role row),
-`meta.json`, and `touches.json` (loaded by player pages only). The style map is t-SNE on the raw features standardized across
+`meta.json`, `touches.json` (loaded by player pages only), and
+`travel.json` (the transfer test's summary from `scout/travel.py` over the
+completed seasons in `travel.SEASONS`, ~2 kB, loaded by the landing page). The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
 own scale -- so roles form regions and hybrids sit between them. It lays
 itself out from attack to defence along x (strikers -0.80, centre-backs
