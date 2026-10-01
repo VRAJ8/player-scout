@@ -33,6 +33,9 @@ export default function Universe() {
   const legendRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const [fit, setFit] = useState<Insets>({ top: 80, right: 24, bottom: 60, left: 24 })
+  // The map waits for the first measurement: mounted with the placeholder
+  // insets, a deep link's camera aimed at dots that then moved.
+  const [measured, setMeasured] = useState(false)
 
   // Rest the map in the space the overlays leave free. Layout offsets, not
   // bounding rects, so entry animations don't count; and a selection only
@@ -46,6 +49,7 @@ export default function Universe() {
         ? { top: 76, right: 80, bottom: 40, left: head.offsetLeft + head.offsetWidth + 24 }
         : { top: head.offsetTop + head.offsetHeight + 12, right: 16, bottom: H - legend.offsetTop + 12, left: 16 }
       setFit((prev) => (Object.keys(next) as (keyof Insets)[]).every((k) => prev[k] === next[k]) ? prev : next)
+      setMeasured(true)
     }
     measure()
     // fonts landing, the legend rewrapping, the window resizing
@@ -100,7 +104,7 @@ export default function Universe() {
   return (
     <Page className={`universe ${player ? 'has-sel' : ''}`}>
       <div className="uni-scrim" aria-hidden="true" />
-      {engine && (
+      {engine && measured && (
         <UniverseCanvas
           players={players}
           hidden={hidden}

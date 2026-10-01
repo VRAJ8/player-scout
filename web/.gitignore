@@ -26,3 +26,5 @@ dist-ssr
 # exported site data -- derived from WhoScored/Understat data, never committed
 public/data/
 .parity/
+.vercel
+.env*
