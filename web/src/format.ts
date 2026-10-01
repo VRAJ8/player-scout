@@ -29,3 +29,8 @@ export function date(iso: string | null): string {
   if (!iso) return dash
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+/** "2425" -> "2024/25" */
+export function seasonName(s: string): string {
+  return `20${s.slice(0, 2)}/${s.slice(2)}`
+}

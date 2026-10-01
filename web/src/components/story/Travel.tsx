@@ -7,9 +7,9 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { seasonName, useTravel, type Travel as Doc, type TravelExample } from '../../data/travel'
+import { useTravel, type Travel as Doc, type TravelExample } from '../../data/travel'
 import type { BundleMeta, Engine } from '../../engine/engine'
-import { ordinal, ROLE_NAMES } from '../../format'
+import { ordinal, ROLE_NAMES, seasonName } from '../../format'
 import { EASE } from '../ease'
 import { Counter, Reveal } from '../fx'
 

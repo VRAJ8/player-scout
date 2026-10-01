@@ -44,6 +44,7 @@ scout/set_pieces.py        set-piece duty + quality, shown beside results
 scout/search.py            filters (--set-pieces, --level), profiles, comparisons
 scout/touchmap.py          touch counts on a pitch grid over the style window (site heatmaps)
 scout/travel.py            does style travel? movers vs stayers, season to season (report + site)
+scout/seasons.py           each completed season's profile, for the player pages' season by season
 scripts/scout.py           CLI
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
@@ -334,6 +335,8 @@ of 80-426; by chance under 1%, median rank half the pool)?
    `--set-pieces` on older deliveries while taking few today (Gilmour, 0.3
    per 90, 85th, in Rice's list): the filter is about delivery quality,
    and sp_90 sits beside it.
+   (c) done 1 Oct 2026: season by season on the player pages (see "Web
+   app").
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening"). Still
@@ -362,7 +365,20 @@ Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). A player page
 shows his trait groups as a radar, where he touches the ball (heatmap with
 shares by third and lane), and his list as a web (`web/src/components/viz/`);
 the comparison drawer overlays both players on the radar and puts their
-heatmaps side by side. The landing page tells how it works through one real
+heatmaps side by side. Below them, season by season
+(`web/src/components/Seasons.tsx`): a column per completed season, each
+built on that season alone (`scout/seasons.py`: every league match, 900+
+minutes and 10+ starts to be profiled, ranked against that season's
+players), and a last column for his last 15 matches, the search's window.
+Rows: club, role and minutes, the nine trait groups shaded by percentile,
+npxG and xA per 90, who he played most like that season (main role, one
+matrix product per role, not a search per player), and where his previous
+season's self ranks among everyone in his role (the transfer test's
+measure). Below the bar a season still shows club and minutes, with dashes.
+The line above it names his biggest change between his first and latest
+whole seasons in the same role -- not against the last 15 matches, which
+are noisier, and never across roles, since percentiles are within role.
+1,812 of 1,865 players have at least one completed season. The landing page tells how it works through one real
 player (the first of Olise, Yamal, Bruno, Pedri in the data): his touches
 arrive on a pitch as you scroll (dots sampled from his touch map, not
 events), become his heatmap, his trait bars, his radar, then his closest
@@ -410,7 +426,9 @@ A static site on Vercel: no server. `scripts/export_site.py` writes the index
 to `web/public/data/` (gitignored; `vercel deploy` uploads it):
 `players.json` (summaries, roles, within-role percentiles, style-map
 position), `vectors.json` (one weighted style vector per player-role row),
-`meta.json`, `touches.json` (loaded by player pages only), and
+`meta.json`, `touches.json` (loaded by player pages only), `seasons.json`
+(each completed season's profile per player from `scout/seasons.py`, 519 kB,
+player pages only, compact rows decoded in `web/src/data/seasons.ts`), and
 `travel.json` (the transfer test's summary from `scout/travel.py` over the
 completed seasons in `travel.SEASONS`, ~2 kB, loaded by the landing page). The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
