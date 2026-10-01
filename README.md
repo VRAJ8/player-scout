@@ -1,166 +1,234 @@
 # player-scout
 
-**Give it a player, it finds the players who play like him** — across the
-Premier League, La Liga, Serie A, Bundesliga and Ligue 1, on current-season
-data.
+[![tests](https://github.com/VRAJ8/player-scout/actions/workflows/tests.yml/badge.svg)](https://github.com/VRAJ8/player-scout/actions/workflows/tests.yml)
+
+**Give it a player, it finds the players who play like him** — 1,852 players
+across the Premier League, La Liga, Serie A, Bundesliga and Ligue 1, compared
+on their last 15 matches.
+
+**Live: [player-scout-hazel.vercel.app](https://player-scout-hazel.vercel.app)**
 
 It's the question a recruitment department asks when a starter leaves: who
 else does the same job? Not who has similar goals and assists, but who
-touches the ball in the same places, passes the same way, carries it the
-same way and defends in the same zones.
+touches the ball in the same places, passes the same way, carries it the same
+way and defends in the same zones — built from every pass, tackle, take-on
+and shot, with their pitch coordinates.
 
-```
-$ python scripts/scout.py "Alphonso Davies"
+![Michael Olise's page: his style shape and the players most like him](docs/img/player.png)
 
-        player        team       league  role  similarity
-        Wesley        Roma      Serie A   FB       0.706
- Achraf Hakimi         PSG      Ligue 1   FB       0.659
-    Andy Diouf       Inter      Serie A   FB       0.584
- Carlos Romero  Villarreal      La Liga   FB       0.564
-       Emerson   Marseille      Ligue 1   FB       0.559
-```
+Nothing in the pipeline knows Olise, Yamal and Kvaratskhelia are all
+inverted wingers who create. It works that out from the events.
 
-More from the same run, early 2026/27:
+## What it does
 
-| Query | Top matches |
+- **Style similarity within role.** Each player is compared with players in
+  the same role (CB, FB, DM, CM, WM, AM, W, ST) over his last 15 matches, on
+  36 features in nine trait groups: passing, progression, creation, carrying,
+  shooting, defending, aerial, positioning, discipline.
+- **Output level beside style.** Style and level come apart: Harry Kane's
+  closest style match is Antoine Griezmann, who produces half his goal
+  threat (0.37 npxG per 90 to 0.77). Results show npxG and open-play xA per
+  90, and `--level` keeps only those at his output.
+- **Set pieces, measured properly.** Who takes set pieces is the coach's
+  call, so it's kept out of the style match and shown separately — as duty
+  (deliveries per 90) and quality (chances per 100 deliveries). They come
+  apart too: Joshua Kimmich takes 4.3 per 90 and rates in the 1st percentile.
+- **Players who play two roles.** Pedri (DM and CM), Vinícius (winger and
+  striker) and 279 others are compared in both roles.
+- **Side-by-side comparison** of any two players, trait by trait, with
+  their style shapes overlaid and their touch maps side by side.
+- **A public site that searches in your browser.** The index is exported as
+  static data and a TypeScript port of the search runs client-side, checked
+  against Python on all 9,260 answers (1,852 players × 5 filter settings).
+  Every player on one style map; player pages with a radar, a touch heatmap
+  and his matches as a web; and a scroll-told story of how it works.
+- **A command-line tool**, and a FastAPI app for local use that picks up new
+  data without a restart.
+
+| Every player on one style map | Where he plays, and who sits around him |
 |---|---|
-| Virgil van Dijk | Pau Cubarsí, Dean Huijsen, Renato Veiga |
-| Michael Olise | Francisco Conceição, Vinícius Júnior, Bukayo Saka |
-| Declan Rice | Aleix García, Joshua Kimmich, Granit Xhaka |
-| Erling Haaland | Estéban Lepaul, Alexander Isak, Igor Matanovic |
-
-Nothing in the pipeline knows Davies and Hakimi are both attacking
-full-backs. It works that out from the coordinates of every pass, carry,
-tackle and touch they made.
+| ![The universe: every player placed by style, Pedri and his matches lit](docs/img/universe.png) | ![Olise's touch heatmap and his neighbour web](docs/img/visuals.png) |
+| **Comparison: style vs level** | **How it works, told through one player** |
+| ![Harry Kane compared with Antoine Griezmann](docs/img/compare.png) | ![The landing page's story: Olise's touches become his heatmap](docs/img/story.png) |
 
 ## How it works
 
 ```
-WhoScored match events  ->  per-player per-match counts  ->  rolling window
-      ->  per-90 rates + style ratios  ->  quality gate
-      ->  percentile within role  ->  centre  ->  cosine nearest neighbours
+WhoScored match events ──> per-player per-match counts ──┐
+Understat shots (xG, assister, situation) ───────────────┴─> joined per player-match
+  ──> last 15 matches: sum counts, divide by minutes once
+  ──> role: most-started role, near-ties settled by career; hybrids in both
+  ──> per-90 rates and style ratios, small samples shrunk toward the role
+  ──> quality gate ──> percentile within role ──> centre ──> equal-weight groups
+  ──> cosine nearest neighbours, one index per role
 ```
 
-1. **Ingest.** Pull Opta event streams from WhoScored, one match at a time.
-   Every event carries a type (pass, tackle, take-on, aerial…), an outcome,
-   start and end coordinates, and qualifiers (cross, through ball, long
-   ball, key pass).
-2. **Aggregate.** Turn each match into per-player counts computed from the
-   raw events: progressive passes from the ball's forward gain, passes into
-   the final third and box from end coordinates, touches and defensive
-   actions bucketed by pitch third, average touch position.
-3. **Window.** Take each player's last 15 matches. Sum the counts and
-   minutes, then divide once — so a 12-minute cameo and a full 90 combine
-   correctly instead of counting equally.
-4. **Describe style.** 37 features in nine trait buckets. Most are ratios
-   rather than volumes — share of touches in the final third, share of
-   passes played long, take-on success — because two players can both make
-   60 passes a game and play nothing alike.
-5. **Compare within role.** Players are percentile-ranked against their
-   own role (CB, FB, DM, CM, WM, AM, W, ST), not against everyone.
-6. **Search.** Centre the percentiles at zero, weight each trait bucket
-   equally, and run cosine nearest neighbours per role.
+1. **Ingest.** Opta event streams from WhoScored, one match at a time: every
+   event's type, outcome, start and end coordinates, and qualifiers (cross,
+   through ball, key pass, corner, free kick). Understat adds per-shot xG
+   with the assister and the situation (open play, corner, set piece,
+   penalty).
+2. **Count.** Per player per match: progressive passes from the ball's
+   forward gain, passes into the final third and box from end coordinates,
+   touches by third, defensive line height — creation counted from open play
+   only.
+3. **Join.** The two sources share no ids and disagree on names and kickoff
+   times, so teams are matched by squad overlap, games by team pair and date,
+   players by name within each game, then a vote across games.
+4. **Window and rate.** Sum each player's last 15 matches and divide by
+   minutes once, so a 12-minute cameo and a full 90 combine correctly.
+5. **Compare.** Percentile within role, centre at zero, weight each trait
+   group equally, nearest neighbours by cosine similarity.
 
-## Design decisions worth explaining
+## Design decisions
 
-**Computed features, not borrowed ones.** A progressive pass here is defined
-by the coordinates of the pass, not by a provider's table. When a provider
-changes a definition, or disappears, nothing downstream moves.
+**Computed features, not borrowed ones.** A progressive pass is defined by
+the coordinates of the pass, not by a provider's table. When a provider
+changes a definition — or disappears — nothing downstream moves.
 
-**Centring before cosine.** Percentiles live in [0, 1], so every raw vector
-points into the same corner of the space and cosine similarity reads ~0.96
-for everyone. Subtracting 0.5 re-centres on the average player, and
-similarity becomes "do these two deviate from average in the same
-directions". Scores went from a 0.956–0.968 band to 0.30–0.72.
+**Centring before cosine.** Percentiles live in [0, 1], so every vector
+points into the same corner and cosine similarity reads ~0.96 for everyone.
+Centring at 0.5 makes it "do these two deviate from average in the same
+directions": scores went from a 0.956–0.968 band to 0.30–0.72.
 
-**Equal-weight trait buckets.** Passing naturally produces more columns than
-aerial duels. Without weighting, it would dominate by column count alone.
+**Shrinkage, with strengths estimated from the data.** A winger with 7 of 10
+take-ons isn't the best dribbler in Europe. Success rates and xG per shot are
+pulled toward the role's rate by a prior worth *k* attempts, and *k* comes
+from split-half reliability (rate each player on odd and even matches,
+correlate): 75 for take-ons, 50 for aerials, 30 shots for xG per shot, 100
+deliveries for set pieces. Tackle success didn't survive: across players it
+varies no more than chance does in 5 of 8 roles, so it isn't a feature.
 
-**A quality gate that fails loudly.** `scout/quality.py` checks that every
-feature is actually populated and stops the pipeline if it isn't. That
-exists because of what happened next.
+**Hybrid players, fairly.** A player in two roles is ranked against each
+role's regulars without joining their scale — letting him in shifted
+everyone else's percentiles. And his list gives each role places in
+proportion to his starts there: against a group he isn't a regular in, his
+matches score higher (0.58 vs 0.55 on average), which had given second roles
+58% of lists for 45% of starts.
 
-## Why event data: the FBref story
+**Fail loudly.** `scout/quality.py` stops the pipeline when features are
+empty or constant, the Understat join covers under 95% of minutes, or a
+position code has no role. The web app keeps serving its last good index
+when new data fails those checks, and says why.
 
-The first version ran on FBref's aggregated player tables. On
-**20 January 2026**, Opta terminated FBref's data agreement and every
-advanced stat — xG, progressive passes, shot-creating actions, passing,
-possession, defending — was removed site-wide.
+## What the checks caught
 
-The pages kept loading. Every row was still there. Every stat cell was
-empty. The scraper returned 574 players per league with no numbers, the
-pipeline filled the gaps with neutral defaults, and it produced confident,
-plausible nonsense: Jude Bellingham's closest match was a winger, computed
-from ten surviving features with the whole passing, carrying and defending
-signal missing.
+This project has twice produced confident, plausible, wrong results. Most of
+what's above exists because of these:
 
-Nothing complained, because nothing was checking. Two fixes came out of it:
-a quality gate that refuses to model on hollow data, and a move to raw event
-data, which is a better foundation than the tables ever were.
+- **FBref went hollow.** The first version ran on FBref's player tables. On
+  20 January 2026 Opta ended FBref's data agreement and every advanced stat
+  disappeared — but the pages kept loading, every row present, every cell
+  empty. The pipeline filled the gaps with defaults and Jude Bellingham's
+  closest match became a winger. Hence the quality gate, and the move to raw
+  events.
+- **Through balls were zero for every player** — the parser looked for
+  Opta's `ThroughBall`; the data says `Throughball`. The gate now fails on
+  any feature that holds one value for everyone.
+- **Set pieces counted four times.** 29% of crosses and 14% of key passes
+  were corners and free kicks, so set-piece takers matched each other.
+  Creation is now open play only.
+- **Key passes counted twice.** Opta's key-pass and shot-assist counts were
+  identical for 99.4% of players, so both were in the model.
+- **34 wingers were missing.** WhoScored codes a front three's wide forwards
+  `FWL`/`FWR`, which weren't mapped to a role, so those players silently
+  left the index — Kvaratskhelia and Doué among them. Unknown codes now stop
+  the pipeline.
+- **A wrong roster on Understat.** One PSG–Rennes match carries another
+  league's players. Name matching paired a few by first name; the join now
+  drops any team-game where most names don't match.
+- **Everyone mapped to Everton.** Matching teams by the dates they played
+  worked across a season, but five rounds in it mapped 14 Premier League
+  teams to Everton. Teams are now matched by the players they share.
+- **Different results on macOS and Linux.** Two tied roles came out in a
+  different order on CI, because the sort wasn't stable.
+- **Browser and Python, 6e-8 apart.** The in-browser engine disagreed with
+  Python on 27 lists: role weights rounded to 6 decimals broke an exact slot
+  tie, and 6-decimal vectors swapped two players 0.00000006 apart. Weights
+  now go out at full precision and vectors at 9 decimals; all 9,260 answers
+  match.
 
-## Setup
+Every one of these has a test that fails if it comes back, checked by
+reintroducing the bug. 91 Python tests, the browser engine's tests and the
+front-end build run in CI on every pull request.
+
+## Running it
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-## Usage
+# data (see "Data and terms" below)
+python scripts/ingest_events.py --season 2627      # WhoScored events, resumable
+python scripts/ingest_understat.py --season 2627   # then xG/xA for the same matches
 
-```bash
-# fetch the current season (headless, resumable, skips unplayed fixtures)
-python scripts/ingest_events.py --season 2627
-
-# backfill a full season — ~1,900 matches, a few hours; run it in the background
-caffeinate -s nohup python scripts/ingest_events.py --season 2526 > logs/backfill.log 2>&1 &
-
-# search
+# command line
 python scripts/scout.py "Michael Olise"
-python scripts/scout.py "Declan Rice" --n 15 --max-age 23
-python scripts/scout.py "Rodri" --explain "Martín Zubimendi"
-python scripts/scout.py "Pedri" --min-minutes 450
+python scripts/scout.py "Declan Rice" --set-pieces         # ...who also deliver
+python scripts/scout.py "Harry Kane" --level               # ...at his output level
+python scripts/scout.py "Rodri" --explain "Casemiro"       # trait by trait
+
+# the site: export the index as static data, then run it (no server needed)
+python scripts/export_site.py                      # -> web/public/data
+npm install --prefix web && npm run dev --prefix web   # site on :5173
+
+# deploy to Vercel: build locally, where the data is, and upload the build
+cd web && vercel build --prod && vercel deploy --prebuilt --prod
+
+# optional JSON API
+uvicorn api.main:app --reload                      # API on :8000
+
+pytest -q && npm test --prefix web
 ```
-
-`--min-minutes` defaults to 270 (about three full matches), which suits an
-early season. Raise it toward 900 once a season has matured.
-
-Ingest runs headless by default. If a run ever stalls, re-run with
-`--no-headless` — the scraper can't solve a captcha without a visible browser.
 
 ## Project structure
 
 ```
-scripts/ingest_events.py    fetch WhoScored events -> per-match player rows
-scripts/scout.py            command-line search
-scout/source_whoscored.py   event JSON -> per-player counts
-scout/features_events.py    rolling window, per-90 rates, style ratios, roles
-scout/quality.py            data-quality gate
-scout/pipeline_events.py    percentiles, centring, weighting, index
-scout/similarity.py         nearest-neighbour search and trait-level explain
-scout/source_understat.py   xG / xA per player-season (not yet wired in)
+scripts/ingest_events.py     WhoScored events -> per-match player rows
+scripts/ingest_understat.py  Understat shots -> xG/xA, joined to those rows
+scripts/scout.py             command-line search
+scout/source_whoscored.py    event JSON -> per-player counts
+scout/source_understat.py    Understat JSON -> per-player xG/xA
+scout/understat_join.py      matching the two sources
+scout/features_events.py     window, per-90s, ratios, shrinkage, roles
+scout/quality.py             the quality gate
+scout/pipeline_events.py     percentiles, centring, weighting, index
+scout/similarity.py          nearest neighbours per role
+scout/set_pieces.py          set-piece duty and quality
+scout/search.py              filters, profiles, comparisons (CLI and API)
+scout/touchmap.py            touch counts on a pitch grid, for the heatmaps
+scout/site_export.py         the static bundle the site searches
+scripts/export_site.py       index -> web/public/data
+api/main.py                  FastAPI, with live reload (optional)
+web/src/engine/              the search, ported to TypeScript
+web/                         React + TypeScript site (Vite, Motion, GSAP, d3)
+tests/                       pytest, on synthetic data
 ```
 
-The FBref-era modules (`scout/ingest.py`, `scout/fbref_extra.py`,
-`scout/features.py`, `scout/blend.py`, `scout/pipeline.py`,
-`scripts/ingest.py`) are kept for history. They no longer produce usable
-data.
+## Data and terms
 
-## Roadmap
+The site is public as an independent, non-commercial portfolio project. It
+shows derived numbers only: within-role percentiles, per-90 rates,
+similarity scores, positions on the style map and touch counts per pitch
+zone. Never the events themselves, and there is no bulk download or API.
+This repository contains no data.
 
-- [ ] Backfill 2025/26 so the rolling window spans the season boundary
-- [ ] Treat "never attempted" separately from "attempted and failed" in success ratios
-- [ ] Join Understat xG / xA per player
-- [ ] Ingest hardening: concurrency, retries with backoff, monitoring
-- [ ] FastAPI service over the index, React front end
-- [ ] Finer role taxonomy via clustering (ball-playing CB, inverted full-back…)
-- [ ] Comparable-transfer valuation: price a player off what his nearest
-      neighbours actually sold for
-- [ ] More leagues — the pipeline is league-agnostic
+- **WhoScored** (event data from Opta, fetched with
+  [`soccerdata`](https://github.com/probberechts/soccerdata)). Its
+  [terms](https://www.whoscored.com/termsofuse) prohibit republishing its
+  statistics without a licence. The site shows only figures derived from the
+  events, credits the source, and the data comes down if WhoScored asks.
+  Check the terms before running the ingest yourself.
+- **Understat** (xG and xA). No published terms; its support has said the data
+  is free for non-commercial use. It's credited here and on the site.
 
-## Data
+The screenshots show derived statistics for illustration. This project is
+not affiliated with either site.
 
-Event data comes from WhoScored via the
-[`soccerdata`](https://github.com/probberechts/soccerdata) library. It is an
-unofficial source, used here for a personal, non-commercial project. Raw and
-processed data are gitignored and not redistributed; run the ingest to
-fetch your own copy.
+## Next
+
+- Backfill 2024/25 to test whether the similarity measures the player or his
+  team: players who changed clubs should still match themselves.
+- More leagues — the pipeline is league-agnostic.
+- Comparable-transfer valuation: price a player off what his nearest
+  neighbours sold for.

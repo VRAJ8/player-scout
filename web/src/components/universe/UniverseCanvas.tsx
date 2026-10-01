@@ -53,8 +53,12 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
   const frame = useRef(0)
   const hover = useRef<Pt | null>(null)
   // The latest props, for the draw loop and pointer handlers.
-  const live = useRef({ hidden, selected, matches, reduced })
-  live.current = { hidden, selected, matches, reduced }
+  const live = useRef({ hidden, selected, matches, reduced, focus: focusInsets })
+  live.current = { hidden, selected, matches, reduced, focus: focusInsets }
+  // The player the camera was last sent to, until the viewer pans or zooms:
+  // a re-layout (a font landing late, a resize) re-aims at him rather than
+  // leaving the camera pointed where the dots used to be.
+  const aim = useRef<{ id: number; flying: boolean } | null>(null)
 
   function draw() {
     const c = canvas.current
@@ -256,7 +260,44 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
         delay: old.get(p.player_id) ?? Math.hypot(p.xy![0], p.xy![1]) * 520 + Math.random() * 160,
       }))
     tree.current = quadtree<Pt>().x((q) => q.bx).y((q) => q.by).addAll(pts.current)
+    if (aim.current) flyTo(aim.current.id, aim.current.flying)
     redraw()
+  }
+
+  /** Frame a player and his matches together; a tight cluster zooms in
+   * further, matches scattered across the map keep it wide. */
+  function flyTo(id: number, animate: boolean) {
+    const z = zoomer.current, c = canvas.current
+    if (!z || !c) return
+    const { hidden, matches, reduced, focus: f } = live.current
+    const ids = new Set([id, ...matches])
+    const group = pts.current.filter((q) => ids.has(q.p.player_id) && (q.p.player_id === id || !hidden.has(q.p.role)))
+    if (!group.some((q) => q.p.player_id === id)) return
+    const xs = group.map((q) => q.bx), ys = group.map((q) => q.by)
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const { w, h } = size.current
+    const fw = w - f.left - f.right, fh = h - f.top - f.bottom
+    // room for the name labels, which hang off to the right of each dot:
+    // 40px of margin on the left, 120px on the right
+    const k = Math.max(1, Math.min(6, (fw - 160) / Math.max(x1 - x0, 1), (fh - 80) / Math.max(y1 - y0, 1)))
+    const target = zoomIdentity
+      .translate(f.left + fw / 2 - 40, f.top + fh / 2)
+      .scale(k)
+      .translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
+    const sel = select(c)
+    if (!animate || reduced) {
+      // reduced motion, or a re-aim after the flight: straight there
+      sel.interrupt()
+      z.transform(sel, target)
+      aim.current = { id, flying: false }
+      return
+    }
+    // let the intro land before moving the camera
+    const wait = Math.max(0, INTRO_MS - 500 - (performance.now() - start.current))
+    aim.current = { id, flying: true }
+    const flight = sel.transition().delay(wait).duration(1400)
+    flight.on('end.aim', () => { if (aim.current?.id === id) aim.current.flying = false })
+    z.transform(flight, target)
   }
   const layoutRef = useRef(layout)
   layoutRef.current = layout
@@ -277,7 +318,11 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
     const c = canvas.current!
     const z = d3zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([0.7, 14])
-      .on('zoom', (e: { transform: ZoomTransform }) => { t.current = e.transform; redraw() })
+      .on('zoom', (e: { transform: ZoomTransform; sourceEvent: Event | null }) => {
+        if (e.sourceEvent) aim.current = null // the viewer took the camera
+        t.current = e.transform
+        redraw()
+      })
     zoomer.current = z
     select(c).call(z).on('dblclick.zoom', null)
     return () => { select(c).on('.zoom', null) }
@@ -289,31 +334,14 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
   useEffect(() => {
     const z = zoomer.current
     if (!camera || !z) return
+    if (camera.kind === 'fly') { flyTo(camera.id, true); return }
+    aim.current = null
     const sel = select(canvas.current!)
-    // let the intro land before moving the camera
     const wait = reduced ? 0 : Math.max(0, INTRO_MS - 500 - (performance.now() - start.current))
     // reduced motion jumps straight there, without waiting on a frame
     const move = (duration: number) => (reduced ? sel : sel.transition().delay(wait).duration(duration))
-    if (camera.kind === 'zoom') { z.scaleBy(move(450), camera.by); return }
-    if (camera.kind === 'reset') { z.transform(move(900), zoomIdentity); return }
-    // Frame the player and his matches together; a tight cluster zooms in
-    // further, matches scattered across the map keep it wide.
-    const ids = new Set([camera.id, ...matches])
-    const group = pts.current.filter((q) => ids.has(q.p.player_id) && (q.p.player_id === camera.id || !hidden.has(q.p.role)))
-    if (!group.some((q) => q.p.player_id === camera.id)) return
-    const xs = group.map((q) => q.bx), ys = group.map((q) => q.by)
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    const { w, h } = size.current
-    const f = focusInsets
-    const fw = w - f.left - f.right, fh = h - f.top - f.bottom
-    // room for the name labels, which hang off to the right of each dot:
-    // 40px of margin on the left, 120px on the right
-    const k = Math.max(1, Math.min(6, (fw - 160) / Math.max(x1 - x0, 1), (fh - 80) / Math.max(y1 - y0, 1)))
-    const target = zoomIdentity
-      .translate(f.left + fw / 2 - 40, f.top + fh / 2)
-      .scale(k)
-      .translate(-(x0 + x1) / 2, -(y0 + y1) / 2)
-    z.transform(move(1400), target)
+    if (camera.kind === 'zoom') z.scaleBy(move(450), camera.by)
+    else z.transform(move(900), zoomIdentity)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera])
 

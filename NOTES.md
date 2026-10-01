@@ -212,7 +212,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    portfolio site, static on Vercel (see "Portfolio site" below): 1. data
    export + browser engine (done), 2. site foundation and motion design
    (done), 3. player universe and player pages (radar, touch heatmap,
-   neighbour web) (done), 4. story landing page (done), 5. deploy.
+   neighbour web) (done), 4. story landing page (done), 5. deploy (done,
+   30 Sept 2026: https://player-scout-hazel.vercel.app).
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -307,6 +308,19 @@ exactly as Python does:
   and 6-dp vectors swapped two players 6e-8 apart. Weights go out at full
   precision, vectors at 9 dp.
 
+Deploying (Vercel, project `player-scout` on Vraj's account, linked in
+`web/.vercel/`, gitignored): build locally, where the data is, and upload the
+build -- `python scripts/export_site.py`, then in `web/`: `vercel build --prod
+&& vercel deploy --prebuilt --prod`. There is no Git integration on purpose:
+the data isn't in git, so a build on Vercel's servers would have none. The
+link-preview tags in `web/index.html` carry the absolute domain
+(player-scout-hazel.vercel.app); change them with the domain. `vercel link`
+wrote an OIDC token to `web/.env.local` (gitignored, unused by the build).
+A deep link to `/universe?p=` failed only once deployed: data arriving before
+the page's chunk mounted the map before the page measured its layout, and the
+camera aimed at the placeholder layout. The map now mounts after the first
+measurement, and re-aims after any re-layout until the viewer takes the camera.
+
 ## Tests
 
 `tests/` builds synthetic rows and match JSON (`tests/builders.py`) -- the real
@@ -328,8 +342,8 @@ were checked by reintroducing the bug. Fix a bug, add its test.
   5 Nov 2018) prohibit "the copying, downloading, reproduction,
   republication ... of WhoScored.com content including ... all statistics,
   data" without an official licence -- no non-commercial exception. A public
-  app showing stats derived from it would be republication, so the app is
-  not deployed publicly and the repo holds no data. Understat has no terms
+  app showing stats derived from it is republication. The repo holds no
+  data. Understat has no terms
   page; its support said in 2018 the data is free for non-commercial use.
   StatsBomb open data (licensed, with attribution) was checked as a public
   alternative: its recent league seasons are one team only (Bundesliga
@@ -338,4 +352,6 @@ were checked by reintroducing the bug. Fix a bug, add its test.
   Decision (30 Sept 2026): publish anyway, as a non-commercial portfolio
   site, accepting a possible takedown request -- derived numbers only
   (percentiles, per-90s, similarities, aggregated maps), no raw events, no
-  bulk download or open API, both sources credited. Pull the data if asked.
+  bulk download or open API, both sources credited. Pull the data if asked
+  (deploy a build without web/public/data, or remove the Vercel project).
+  Deployed 30 Sept 2026.
