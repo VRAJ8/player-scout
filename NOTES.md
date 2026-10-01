@@ -262,10 +262,23 @@ of 80-426; by chance under 1%, median rank half the pool)?
 - Eye test, the most-played movers: Akanji, Alderete and Remberg find
   themselves; Zubimendi ranks 7th, Modrić 8th; João Pedro (Brighton ->
   Chelsea, 144th) and Gudmundsson (Lille -> Leeds, 216th) changed most.
-- Next: adjust passing volume for the team (e.g. a player's share of his
-  team's passes rather than passes per 90) and re-run: the mover-stayer
-  gap should narrow without the stayers dropping. This test is the
-  yardstick for any change aimed at measuring the player, not his team.
+- Team-adjusted passing, tried 1 Oct 2026 as a prototype (not in the
+  pipeline): passes per 90 became his share of his team's passes while he
+  was on, and pass accuracy, long-ball share and pass length his figure
+  minus his teammates' in the same matches. Movers improved a little --
+  15 matches: finds self 9% -> 10%, median rank 15 -> 14, 81 ranked
+  better and 63 worse (sign test p 0.16); whole seasons: 21% -> 23%,
+  median 6 -> 5, 46 better and 31 worse (p 0.11) -- and the team pull fell
+  from 0.14 to 0.11-0.12, while stayers held (22% and 46-47%). Relative
+  accuracy and long-ball share travel better (whole-season movers 0.52 ->
+  0.61 and 0.57 -> 0.63). Adjusting more on top -- touch position relative
+  to teammates, possession-adjusted defending, shares of the team's shots,
+  box touches and npxG -- made movers worse (all of it: 58 better, 94
+  worse over 15 matches). Not adopted: the gain is within noise for
+  113-176 movers, and a feature change moves every list on the site.
+  2023/24 would add the summer-2024 movers and about double the sample.
+  This test is the yardstick for any change aimed at measuring the player
+  rather than his team.
 
 ## Known rough edges / next steps
 
