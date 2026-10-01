@@ -31,8 +31,10 @@ inverted wingers who create. It works that out from the events.
   90, and `--level` keeps only those at his output.
 - **Set pieces, measured properly.** Who takes set pieces is the coach's
   call, so it's kept out of the style match and shown separately — as duty
-  (deliveries per 90) and quality (chances per 100 deliveries). They come
-  apart too: Joshua Kimmich takes 4.3 per 90 and rates in the 1st percentile.
+  (deliveries per 90, this season and last) and quality (chances per 100
+  deliveries, rated on every season since 2023/24, since it holds from one
+  to the next). They come apart: Michael Olise takes 3.9 per 90 and rates in
+  the 6th percentile.
 - **Players who play two roles.** Pedri (DM and CM), Vinícius (winger and
   striker) and 279 others are compared in both roles.
 - **Side-by-side comparison** of any two players, trait by trait, with
@@ -95,8 +97,8 @@ directions": scores went from a 0.956–0.968 band to 0.30–0.72.
 take-ons isn't the best dribbler in Europe. Success rates and xG per shot are
 pulled toward the role's rate by a prior worth *k* attempts, and *k* comes
 from split-half reliability (rate each player on odd and even matches,
-correlate): 75 for take-ons, 50 for aerials, 30 shots for xG per shot, 100
-deliveries for set pieces. Tackle success didn't survive: across players it
+correlate): 75 for take-ons, 50 for aerials, 30 shots for xG per shot, 150
+deliveries for set pieces (on four seasons; one season had said 100). Tackle success didn't survive: across players it
 varies no more than chance does in 5 of 8 roles, so it isn't a feature.
 
 **Hybrid players, fairly.** A player in two roles is ranked against each

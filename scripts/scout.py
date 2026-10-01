@@ -24,9 +24,9 @@ from scout.search import POOL, search
 SP_KEY = ("\nnpxg90 / xa90: non-penalty xG and open-play xA per 90 (Understat), "
           "shown for level; similarity is style\n"
           "sp_90: set-piece deliveries per 90 (corners, attacking-third free kicks)  "
-          "sp_ch100: chances created per 100 deliveries  "
-          "sp_pct: percentile of sp_ch100 among takers with 30+ deliveries")
-SP_COLS = ["player", "sp_deliveries", "sp_90", "sp_chances", "sp_ch100", "sp_pct",
+          "sp_ch100: chances created per 100 deliveries, rated on every ingested season "
+          "(sp_rated_on of them)  sp_pct: percentile of sp_ch100 among takers with 30+ deliveries")
+SP_COLS = ["player", "sp_deliveries", "sp_90", "sp_chances", "sp_rated_on", "sp_ch100", "sp_pct",
            "sp_big_chances", "fk_shots", "fk_goals"]
 
 

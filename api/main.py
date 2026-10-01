@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 from scout.config import DATA_PROCESSED
 from scout.pipeline_events import build_index, load_matches
+from scout.set_pieces import history as set_piece_history
 from scout.search import BUCKET_LABELS, compare, percentiles, search, similarity
 from scout.similarity import ScoutIndex
 
@@ -43,7 +44,7 @@ def load() -> tuple[ScoutIndex, dict]:
     """Build the index from the data on disk, plus what the UI shows about it."""
     matches = load_matches(None)
     index = build_index(last_n=LAST_N, min_minutes=MIN_MINUTES, min_starts=MIN_STARTS,
-                        matches=matches)
+                        matches=matches, sp_history=set_piece_history())
     dates = pd.to_datetime(matches["date"], errors="coerce")
     meta = {
         "players": len(index.players),

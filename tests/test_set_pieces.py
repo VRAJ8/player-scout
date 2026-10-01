@@ -41,3 +41,38 @@ def test_data_without_set_piece_counts_fails_with_a_hint():
 def test_a_zeroed_count_fails():
     with pytest.raises(DataQualityError, match="sp_chances"):
         profile(_league().assign(sp_chances=0.0))
+
+
+def _taker(pid, g, deliveries, chances):
+    # the other counts vary by player: one value for everyone fails the gate
+    return match_row(pid, g, set_pieces=deliveries, sp_chances=chances,
+                     sp_big_chances=pid * (g == 1), fk_shots=pid % 2, fk_goals=pid == 1 and g == 1)
+
+
+def test_quality_is_rated_on_the_history_and_duty_on_the_recent_matches():
+    recent = matches([_taker(1, g, 1, 0) for g in range(1, 11)]
+                     + [_taker(2, g, 5, 1) for g in range(1, 11)])
+    history = pd.concat([
+        recent,
+        # earlier seasons: player 1 delivered well, player 4 has since left
+        matches([_taker(1, g, 6, 2) for g in range(11, 31)]),
+        matches([_taker(4, g, 6, 3) for g in range(11, 31)]),
+    ], ignore_index=True)
+    alone, rated = profile(recent), profile(recent, history=history)
+    assert pd.isna(alone.loc[1, "sp_ch100"])                # 10 recent deliveries: unrated
+    assert rated.loc[1, "sp_rated_on"] == 130               # 10 recent + 120 earlier
+    assert rated.loc[1, "sp_ch100"] > rated.loc[2, "sp_ch100"]
+    assert rated.loc[1, "sp_90"] == alone.loc[1, "sp_90"] == pytest.approx(1.0)
+    assert 4 not in rated.index                             # rated against, not listed
+    assert rated.loc[1, "sp_pct"] < 100                     # player 4 ranks above him
+
+
+def test_history_reads_every_season_and_fails_on_one_without_counts(tmp_path):
+    from scout.set_pieces import history
+    rows = matches([_taker(1, g, 3, 1) for g in range(1, 4)])
+    rows.to_parquet(tmp_path / "player_matches_2425.parquet")
+    rows.to_parquet(tmp_path / "player_matches_2526.parquet")
+    assert history(tmp_path)["set_pieces"].sum() == 18
+    rows.drop(columns=["sp_chances"]).to_parquet(tmp_path / "player_matches_2324.parquet")
+    with pytest.raises(DataQualityError, match="player_matches_2324.*reaggregate"):
+        history(tmp_path)
