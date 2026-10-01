@@ -79,13 +79,17 @@ web/                       React + TypeScript (Vite) front end
   key passes, shot assists, big chances) are open play only; `set_pieces`
   counts deliveries (corners + attacking-third free kicks) but is not a
   feature, since who takes them is the coach's call.
-- Set pieces come back as a separate profile (`scout/set_pieces.py`), over
-  every loaded match rather than the 15-match window: deliveries per 90
-  (duty) and chances per 100 deliveries (quality, shrunk by 100
-  pseudo-deliveries, rated from 30+ deliveries). Duty and quality come
-  apart: Kimmich takes 4.3 per 90 and rates 1st percentile. Big chances and
-  direct free kicks are too thin to rate; shown as counts. Understat's
-  set-piece xA looks better but is noise (split-half r 0.03); not used.
+- Set pieces come back as a separate profile (`scout/set_pieces.py`), not
+  the 15-match window: deliveries per 90 (duty) over every loaded match, and
+  chances per 100 deliveries (quality) over every ingested season, from
+  2023/24 (`set_pieces.history()`; `sp_rated_on` is how many deliveries),
+  shrunk by 150 pseudo-deliveries and rated from 30+. Duty is the coach's
+  call and changes with the club, so it stays recent; quality holds from
+  season to season about as well as one stretch of matches agrees with
+  itself, so older deliveries count. Duty and quality come apart: Olise
+  takes 3.9 per 90 and rates 6th percentile. Big chances and direct free
+  kicks are too thin to rate; shown as counts. Understat's set-piece xA
+  looks better but is noise (split-half r 0.03); not used.
 - Understat features: npxG/90, npxG per shot (shrunk toward the role by 30
   shots, from split-half reliability), open-play xA/90. They replace
   goals_p90 (mostly finishing variance over 15 matches) and
@@ -95,7 +99,7 @@ web/                       React + TypeScript (Vite) front end
   come apart. Kane's closest style match, Griezmann, has 0.37 npxG/90 to
   Kane's 0.77. `--level [PCT]` keeps, of the 30 closest, those at PCT% (80)
   of his npxG + open-play xA per 90: Kane -> Raphinha, Mbappé, Adeyemi,
-  Lautaro. It combines with `--set-pieces` (Bruno -> Thauvin, Dybala). For
+  Lautaro. It combines with `--set-pieces` (Bruno -> Thauvin, Soulé, Dybala). For
   a player below his role's median output it says the bar is low. The
   pipeline stops if Understat covers <95% of a season's minutes.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
@@ -313,7 +317,23 @@ of 80-426; by chance under 1%, median rank half the pool)?
    summer-2025 movers would add a full season at each; (b) set-piece
    ratings firm up (median taker 58 deliveries, reliability 0.37 -> ~0.54);
    (c) season-by-season context in the app. Decide on 2023/24 after (a).
-   (a) answered 1 Oct 2026: see "Does style travel?".
+   (a) answered 1 Oct 2026: see "Does style travel?". (b) done 1 Oct 2026:
+   quality rated on every ingested season. Today's rated takers go from a
+   median of 58 deliveries to 100, and 428 of the 1,865 players in the
+   index are rated, up from 282. Re-estimating the prior on four seasons moved it from 100
+   to 150 (method of moments 143-171 at floors of 30-150 deliveries;
+   split-half 136-205; 2025/26 alone, where 100 came from, gives 71-130),
+   so reliability at the median taker goes from 0.28 (58 deliveries at
+   k 150; 0.37 was with k 100) to 0.40. Early (2023/24-24/25) against late
+   (2025/26-26/27): r 0.33 for 77 takers with 60+ deliveries in each, the
+   same as odd against even matches at ~90 a half (0.30); takers who
+   changed club 0.26-0.36, too few (14-29) to separate. Old and new
+   percentiles agree (rank correlation 0.83, median shift 6 points); the
+   one-season extremes move most: Kimmich 1st -> 31st (436 deliveries),
+   Grimaldo 29th -> 76th, Raum 99th -> 89th. A player can now pass
+   `--set-pieces` on older deliveries while taking few today (Gilmour, 0.3
+   per 90, 85th, in Rice's list): the filter is about delivery quality,
+   and sp_90 sits beside it.
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening"). Still
@@ -326,7 +346,9 @@ of 80-426; by chance under 1%, median rank half the pool)?
    (done), 3. player universe and player pages (radar, touch heatmap,
    neighbour web) (done), 4. story landing page (done), 5. deploy (done,
    30 Sept 2026: https://playslike.vercel.app; the first address,
-   player-scout-hazel.vercel.app, still works).
+   player-scout-hazel.vercel.app, still works). Redeployed 1 Oct 2026 with
+   the transfer test on the landing page and the index through 20 Sept
+   2026 (1,865 players).
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 

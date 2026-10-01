@@ -18,6 +18,7 @@ import pandas as pd
 from scout.config import DATA_PROCESSED
 from scout.features_events import bucket_map, build, feature_columns
 from scout.quality import DataQualityError, validate
+from scout.set_pieces import history as set_piece_history
 from scout.set_pieces import profile as set_piece_profile
 from scout.similarity import ScoutIndex
 
@@ -159,10 +160,18 @@ def build_index(
     min_starts: int = 5,
     strict: bool = True,
     matches: pd.DataFrame | None = None,
+    sp_history: pd.DataFrame | None = None,
 ) -> ScoutIndex:
     """matches: already-loaded player-match rows, e.g. when the caller also
-    needs them (the API reports the latest match); otherwise they're loaded."""
-    matches = load_matches(seasons) if matches is None else matches
+    needs them (the API reports the latest match); otherwise they're loaded,
+    and so is sp_history.
+
+    sp_history: the rows set-piece quality is rated on -- set_pieces.history(),
+    every ingested season. None rates it on `matches` (a single-season index,
+    synthetic tests)."""
+    if matches is None:
+        matches = load_matches(seasons)
+        sp_history = set_piece_history() if sp_history is None else sp_history
     players = build(matches, last_n=last_n, min_minutes=min_minutes,
                     min_starts=min_starts)
 
@@ -173,7 +182,8 @@ def build_index(
     # Carried alongside for display and filtering, never part of the vector.
     # join drops attrs, and ScoutIndex reads feature_cols from them.
     attrs = styled.attrs
-    styled = styled.join(set_piece_profile(matches, strict=strict), on="player_id")
+    styled = styled.join(set_piece_profile(matches, strict=strict, history=sp_history),
+                         on="player_id")
     # Output level, raw, for display. npxG is 2 of the vector's features, so a
     # player's closest style match can carry half his threat: Kane's nearest,
     # Gerard Moreno, has 0.39 npxG/90 to Kane's 0.77 (57th pct vs 97th).
