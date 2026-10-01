@@ -2,7 +2,7 @@
 import pytest
 
 from builders import write_ws_match, ws_event, ws_player
-from scout.source_whoscored import aggregate_match, load_match
+from scout.source_whoscored import NoEventData, aggregate_match, load_match
 
 P1, P2, P3, P4 = 101, 102, 103, 104
 
@@ -60,3 +60,11 @@ def test_set_pieces_count_deliveries_not_restarts(agg):
 def test_direct_free_kicks(agg):
     assert agg.loc[P2, "fk_shots"] == 1
     assert agg.loc[P2, "fk_goals"] == 1
+
+
+def test_match_without_event_data_says_so(tmp_path):
+    # Rennes-Metz, 13 Aug 2023: Opta didn't cover it, soccerdata cached null
+    path = tmp_path / "1741059.json"
+    path.write_text("null")
+    with pytest.raises(NoEventData, match="no event data for match 1741059"):
+        load_match(path)

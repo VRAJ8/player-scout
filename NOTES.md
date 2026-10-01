@@ -197,6 +197,15 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
   -- so that game is skipped with a warning. The index still loads
   2025/26 and 2026/27 only (`load_matches`); 2024/25 is there for the
   checks in next steps item 1.
+- 2023/24 backfill: done 1 Oct 2026, the same way. 1,751 of 1,752
+  matches, 54,070 player-match rows, 2,710 players; the stall watchdog
+  never fired (3-7 page retries per league, all soccerdata's). WhoScored
+  has no event data for Rennes-Metz (13 Aug 2023, "matchIsOpta": false;
+  soccerdata caches null): skipped as unavailable, and `load_match` now
+  says why. Understat joined 1,750 games, 99.7-100% of minutes per league.
+  Udinese-Roma (suspended 14 Apr 2024 when Ndicka collapsed, finished
+  25 Apr) is dated 11 days apart in the two sources, past the join's
+  three days, so it's unmatched.
 - 2026/27: 230 matches (~4–6 rounds). 10 early EPL aggregates have no
   kickoff date (they predate the date column).
 - Eye test on the two-season data, all passing: van Dijk -> Orbán/Rrahmani/
@@ -254,6 +263,14 @@ of 80-426; by chance under 1%, median rank half the pool)?
 - By role: centre-backs and strikers depend most on the team (mover CBs'
   median rank 46 vs stayers' 13; no striker mover found himself over 15
   matches); central midfielders least.
+- Replicated on 2023/24 -> 2024/25 (1 Oct 2026, `--seasons 2324 2425
+  2526`): stayers 23%, movers 11% (median rank 8 vs 26). Pooled, 1,286
+  stayers find themselves 22% of the time (median rank 7) and 352 movers
+  10% (median 20); whole seasons 44% vs 19% (median 2 vs 9). A move to
+  another league costs more than one within it (median rank 27 vs 14).
+  The striker result was small numbers: pooled, 9% of 65 find
+  themselves; centre-backs stay the most team-bound (median rank 43).
+  Team pull pooled 0.15 (null 0.01, 95% of shuffles -0.05 to 0.07).
 - A mover changes toward his new club: his change points from his old
   club's 2024/25 players in his role toward his new club's (cosine 0.14,
   positive for 72%; 0.01 with clubs shuffled between movers, 95% of
@@ -274,11 +291,18 @@ of 80-426; by chance under 1%, median rank half the pool)?
   0.61 and 0.57 -> 0.63). Adjusting more on top -- touch position relative
   to teammates, possession-adjusted defending, shares of the team's shots,
   box touches and npxG -- made movers worse (all of it: 58 better, 94
-  worse over 15 matches). Not adopted: the gain is within noise for
-  113-176 movers, and a feature change moves every list on the site.
-  2023/24 would add the summer-2024 movers and about double the sample.
-  This test is the yardstick for any change aimed at measuring the player
-  rather than his team.
+  worse over 15 matches).
+- Re-scored on both changes of season (352 movers, 1 Oct 2026): movers
+  10% -> 12% over 15 matches, 163 ranked better and 130 worse (p 0.06);
+  whole seasons 19% -> 21%, 100 better and 75 worse (p 0.07). But stayers
+  got worse (418 better, 479 worse, p 0.045), and passes as a share of
+  the team's travel worse than passes per 90 (movers 0.53 -> 0.47). Only
+  pass length relative to teammates helped movers in both (0.43 -> 0.49)
+  at no cost to stayers; relative long-ball share helped movers (0.46 ->
+  0.49) but cost stayers (0.70 -> 0.64). Not adopted: a small gain for
+  movers, paid for by stayers, and a feature change moves every list on
+  the site. This test is the yardstick for any change aimed at measuring
+  the player rather than his team.
 
 ## Known rough edges / next steps
 
