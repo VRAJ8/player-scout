@@ -213,7 +213,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    export + browser engine (done), 2. site foundation and motion design
    (done), 3. player universe and player pages (radar, touch heatmap,
    neighbour web) (done), 4. story landing page (done), 5. deploy (done,
-   30 Sept 2026: https://player-scout-hazel.vercel.app).
+   30 Sept 2026: https://playslike.vercel.app; the first address,
+   player-scout-hazel.vercel.app, still works).
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
 
@@ -314,7 +315,9 @@ build -- `python scripts/export_site.py`, then in `web/`: `vercel build --prod
 && vercel deploy --prebuilt --prod`. There is no Git integration on purpose:
 the data isn't in git, so a build on Vercel's servers would have none. The
 link-preview tags in `web/index.html` carry the absolute domain
-(player-scout-hazel.vercel.app); change them with the domain. `vercel link`
+(playslike.vercel.app); change them with the domain. Another free
+*.vercel.app name can be added to the project any time
+(`vercel domains add <name>.vercel.app player-scout`); old ones keep working. `vercel link`
 wrote an OIDC token to `web/.env.local` (gitignored, unused by the build).
 A deep link to `/universe?p=` failed only once deployed: data arriving before
 the page's chunk mounted the map before the page measured its layout, and the
