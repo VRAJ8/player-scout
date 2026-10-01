@@ -6,7 +6,7 @@
 across the Premier League, La Liga, Serie A, Bundesliga and Ligue 1, compared
 on their last 15 matches.
 
-**Live: [player-scout-hazel.vercel.app](https://player-scout-hazel.vercel.app)**
+**Live: [playslike.vercel.app](https://playslike.vercel.app)**
 
 It's the question a recruitment department asks when a starter leaves: who
 else does the same job? Not who has similar goals and assists, but who
