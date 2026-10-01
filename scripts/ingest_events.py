@@ -4,6 +4,7 @@
     python scripts/ingest_events.py --season 2627            # current season
     python scripts/ingest_events.py --season 2526            # full season (slow)
     python scripts/ingest_events.py --season 2627 --league "ENG-Premier League"
+    python scripts/ingest_events.py --season 2425 --parallel 3   # a backfill
 
 Two things make this bearable:
 
@@ -13,10 +14,22 @@ Two things make this bearable:
   job into a fourteen-minute one. We prime the cache, then batch.
 * Everything is cached twice -- soccerdata keeps each match's raw JSON, and
   we keep the aggregated rows. Re-running skips both. Ctrl-C is safe.
+
+And three keep a long run moving (see scout/ingest_guard.py):
+
+* A stall watchdog in the process restarts the browser when nothing has
+  been logged for --stall seconds (a match normally takes 11 s). Stalls
+  after a browser crash cost the 2025/26 backfill hours.
+* Matches that still failed get one more pass at the end of each league.
+* --parallel N scrapes N leagues at once, each in its own process, browser
+  and log (logs/ingest_<season>_<league>.log), with a progress line here.
 """
 import argparse
 import logging
+import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -28,6 +41,7 @@ from soccerdata.whoscored import WHOSCORED_DATADIR
 
 from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
 from scout.files import write_parquet_atomic
+from scout.ingest_guard import StallWatchdog, browser_killed, kill_and_flag, quit_or_kill
 from scout.source_whoscored import aggregate_match, load_match
 
 log = logging.getLogger(__name__)
@@ -80,9 +94,37 @@ class WhoScored(sd.WhoScored):
     page_timeout = 60
     block_ads = True
 
+    # soccerdata reads and replaces self._driver. After the stall watchdog
+    # kills the browser that object is dead, but soccerdata's retry after a
+    # failed page validation keeps using it -- and SeleniumBase then starts a
+    # new chromedriver that hangs on the dead Chrome, a second full stall
+    # (seen in testing). So the next read after a kill gets a fresh browser.
+    @property
+    def _driver(self):
+        driver = self.__dict__.get("_live_driver")
+        if driver is None:
+            raise AttributeError("_driver")
+        if browser_killed.is_set():
+            driver = self.__dict__["_live_driver"] = self._init_webdriver()
+        return driver
+
+    @_driver.setter
+    def _driver(self, driver):
+        self.__dict__["_live_driver"] = driver
+
+    def close(self) -> None:
+        """Quit the browser; soccerdata never does."""
+        driver = self.__dict__.pop("_live_driver", None)
+        if driver is not None:
+            quit_or_kill(driver.quit)
+
     def _init_webdriver(self):
-        if hasattr(self, "_driver"):
-            self._driver.quit()
+        old = self.__dict__.pop("_live_driver", None)
+        if browser_killed.is_set():
+            browser_killed.clear()  # the watchdog killed it: nothing left to quit
+        elif old is not None:
+            # quit() on a crashed session can hang with no timeout
+            quit_or_kill(old.quit)
 
         rules = []
         if self.block_ads:
@@ -187,7 +229,16 @@ def ingest_league_season(
     agg_dir.mkdir(parents=True, exist_ok=True)
 
     ws = WhoScored(leagues=[league], seasons=season, headless=headless)
+    try:
+        return _scrape_and_aggregate(ws, league, season, agg_dir, limit, batch)
+    finally:
+        # soccerdata never closes its browser; runs used to leave one behind
+        # (one from the 28 Sept backfill was still running nearly three days later).
+        ws.close()
 
+
+def _scrape_and_aggregate(ws: "WhoScored", league: str, season: str, agg_dir: Path,
+                          limit: int | None, batch: int) -> pd.DataFrame:
     # One schedule fetch. Everything after this uses force_cache.
     log.info("fetching fixture list (once) ...")
     sched = ws.read_schedule().reset_index()
@@ -216,18 +267,29 @@ def ingest_league_season(
     log.info("%s %s: %d fixtures, %d already aggregated, %d to fetch",
              league, season, len(game_ids), len(done), len(todo))
 
-    # Fetch raw events in batches, reusing the cached schedule.
-    for i in range(0, len(todo), batch):
-        chunk = todo[i:i + batch]
-        log.info("  fetching matches %d-%d of %d ...",
-                 i + 1, min(i + batch, len(todo)), len(todo))
-        try:
-            ws.read_events(match_id=chunk, force_cache=True, on_error="skip")
-        except KeyboardInterrupt:
-            log.warning("  interrupted — cached matches are kept")
-            break
-        except Exception as exc:
-            log.warning("  batch failed (%s); continuing", exc)
+    # Fetch raw events in batches, reusing the cached schedule; then one
+    # more pass for whatever still has no JSON (a batch that died with its
+    # browser, a match that failed all five of soccerdata's attempts).
+    interrupted = False
+    for attempt in (1, 2):
+        if attempt == 2:
+            raws = _raw_json_paths(ws)
+            todo = [g for g in todo if g not in raws]
+            if not todo or interrupted:
+                break
+            log.info("  retrying %d matches that failed the first pass", len(todo))
+        for i in range(0, len(todo), batch):
+            chunk = todo[i:i + batch]
+            log.info("  fetching matches %d-%d of %d ...",
+                     i + 1, min(i + batch, len(todo)), len(todo))
+            try:
+                ws.read_events(match_id=chunk, force_cache=True, on_error="skip")
+            except KeyboardInterrupt:
+                log.warning("  interrupted — cached matches are kept")
+                interrupted = True
+                break
+            except Exception as exc:
+                log.warning("  batch failed (%s); continuing", exc)
 
     # Aggregate whatever JSON we now hold.
     raws = _raw_json_paths(ws)
@@ -260,6 +322,66 @@ def ingest_league_season(
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+LOGS = Path(__file__).resolve().parent.parent / "logs"
+
+
+def _slug(league: str) -> str:
+    return league.split("-", 1)[0].lower()  # ENG-Premier League -> eng
+
+
+def _cached(league: str, season: str) -> int:
+    return len(list((WHOSCORED_DATADIR / "events" / f"{league}_{season}").glob("*.json")))
+
+
+def run_parallel(leagues: list[str], args) -> None:
+    """Scrape several leagues at once, each in its own process and browser.
+
+    Each child is this script with --league and --no-combine, logging to
+    logs/ingest_<season>_<league>.log, with its own stall watchdog. The
+    season file is combined once, after all of them finish. Ctrl-C passes
+    the interrupt on, so every child keeps what it has cached.
+    """
+    LOGS.mkdir(exist_ok=True)
+    queue, running, failed = list(leagues), {}, []
+    t0 = time.time()
+    flags = ["--season", args.season, "--batch", str(args.batch), "--stall", str(args.stall),
+             "--no-combine"] + (["--limit", str(args.limit)] if args.limit else []) \
+        + ([] if args.headless else ["--no-headless"])
+    try:
+        while queue or running:
+            while queue and len(running) < args.parallel:
+                league = queue.pop(0)
+                path = LOGS / f"ingest_{args.season}_{_slug(league)}.log"
+                fh = path.open("w")
+                proc = subprocess.Popen([sys.executable, __file__, "--league", league, *flags],
+                                        stdout=fh, stderr=subprocess.STDOUT)
+                running[league] = (proc, fh)
+                print(f"started {league} (pid {proc.pid}) -> {path.relative_to(LOGS.parent)}", flush=True)
+            time.sleep(30)
+            for league, (proc, fh) in list(running.items()):
+                if proc.poll() is not None:
+                    fh.close()
+                    del running[league]
+                    print(f"finished {league}: exit {proc.returncode}", flush=True)
+                    if proc.returncode:
+                        failed.append(league)
+            status = " · ".join(f"{_slug(lg)} {_cached(lg, args.season)}" for lg in leagues)
+            print(f"[{(time.time() - t0) / 60:5.1f} min] matches cached: {status}", flush=True)
+    except KeyboardInterrupt:
+        print("interrupted: stopping the league runs (cached matches are kept)", flush=True)
+        for proc, _ in running.values():
+            proc.send_signal(signal.SIGINT)
+        for proc, fh in running.values():
+            try:
+                proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            fh.close()
+        raise
+    if failed:
+        print(f"!! failed: {', '.join(failed)} -- see their logs; rerun to resume", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", default="2627")
@@ -281,6 +403,18 @@ def main() -> None:
         help="skip scraping; rebuild every existing aggregate from cached match "
              "JSON (after an event-parser change), then the season file",
     )
+    ap.add_argument(
+        "--parallel", type=int, default=1,
+        help="scrape this many leagues at once, each in its own process, browser "
+             "and log. 3 is a good backfill setting; more risks captchas",
+    )
+    ap.add_argument(
+        "--stall", type=float, default=150,
+        help="seconds with nothing logged before the watchdog restarts the "
+             "browser. A match normally takes 11 s; soccerdata's slowest honest "
+             "retry (40 s back-off, new browser, 60 s page timeout) stays under",
+    )
+    ap.add_argument("--no-combine", action="store_true", help=argparse.SUPPRESS)
     ap.set_defaults(headless=True)
     args = ap.parse_args()
 
@@ -290,19 +424,30 @@ def main() -> None:
     offline = args.combine_only or args.reaggregate
     leagues = [] if offline else [args.league] if args.league else list(LEAGUES)
 
-    for league in leagues:
-        print(f"\n########## {league} {args.season} ##########")
-        try:
-            df = ingest_league_season(league, args.season, args.limit,
-                                      args.batch, headless=args.headless)
-        except Exception as exc:
-            print(f"!! {league} failed: {exc}")
-            continue
-        if not df.empty:
-            print(f"  -> {len(df)} player-match rows from "
-                  f"{df['game_id'].nunique()} matches")
+    if args.parallel > 1 and len(leagues) > 1:
+        run_parallel(leagues, args)
+        combine_season(args.season)
+        return
 
-    combine_season(args.season)
+    failed = False
+    with StallWatchdog(stall=args.stall, on_stall=kill_and_flag):
+        for league in leagues:
+            print(f"\n########## {league} {args.season} ##########")
+            try:
+                df = ingest_league_season(league, args.season, args.limit,
+                                          args.batch, headless=args.headless)
+            except Exception as exc:
+                print(f"!! {league} failed: {exc}")
+                failed = True
+                continue
+            if not df.empty:
+                print(f"  -> {len(df)} player-match rows from "
+                      f"{df['game_id'].nunique()} matches")
+
+    if not args.no_combine:
+        combine_season(args.season)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -125,17 +125,18 @@ python scripts/scout.py "Declan Rice" --set-pieces      # of his 30 closest, top
 python scripts/scout.py "Harry Kane" --level            # of his 30 closest, 80%+ of his npxG+xA
 ```
 
-Long runs: one league per process, detached, with the watchdog alongside:
+Long runs (a backfill): every league, three at a time, detached:
 
 ```bash
-caffeinate -s nohup python scripts/ingest_events.py --season 2526 --league "ESP-La Liga" > logs/backfill_esp.log 2>&1 &
-nohup scripts/ingest_watchdog.sh > /dev/null 2>&1 &   # actions in logs/watchdog.log
+caffeinate -s nohup python scripts/ingest_events.py --season 2425 --parallel 3 > logs/backfill_2425.log 2>&1 &
 ```
 
-`caffeinate -s` only holds off sleep on mains power. A league's aggregates
-are written only after all its matches are fetched, so progress mid-league is
-`ls ~/soccerdata/data/WhoScored/events/*_2526/ | grep -c json`. Stopping
-mid-league loses nothing: soccerdata re-reads cached JSON on the next run.
+Each league runs in its own process and browser, logging to
+`logs/ingest_<season>_<league>.log`; the main log gets a line every 30 s
+with the matches cached per league. `caffeinate -s` only holds off sleep on
+mains power. A league's aggregates are written only after all its matches
+are fetched. Stopping (Ctrl-C, or SIGINT to the main process) loses
+nothing: every league keeps its cached JSON and the next run resumes.
 
 Ingest is headless by default (a visible Chrome window steals focus on every
 page load). `--no-headless` only if a run stalls — soccerdata can't solve a
@@ -144,14 +145,36 @@ resumable: raw JSON cached by soccerdata, aggregates in `data/raw/events/`.
 Every run rebuilds `data/processed/player_matches_<season>.parquet` from all
 leagues' aggregates on disk, so a `--league` run never drops the others.
 
-Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
+Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
 - Ad networks are blocked via Chrome host-resolver rules (`AD_HOSTS`). Some
   match pages load 400–700 ad iframes, peg Chrome and hang soccerdata
   for 25 min to 3 h. Blocking cut the worst page from 168 s to 18 s.
 - 60 s page-load cap on every browser, including crash replacements.
-- The watchdog kills the ingest's own Chrome (never other Chrome windows)
-  if the newest `logs/backfill_*.log` is silent for 5 min; soccerdata
-  treats it as a crash and retries. Some hangs are blank pages, not ads.
+- A normal match takes 11 s (median; 90% under 14 s), but in the 2025/26
+  backfill stalls right after a browser crash cost Serie A 219 of its 294
+  minutes (one lasted 164), La Liga 39, the Bundesliga 18. soccerdata's
+  recovery (quit the browser, start a new one) has no time limit, and both
+  steps can hang.
+- A stall watchdog runs inside the ingest (`--stall`, 150 s): every log
+  line counts as progress, and after 150 s of none it kills this process's
+  own browser processes -- never any other Chrome -- and flags the driver
+  dead, so soccerdata's next use gets a fresh browser. The flag matters:
+  soccerdata's retry after a failed page validation reuses the dead driver,
+  SeleniumBase then starts a new chromedriver that hangs on the dead Chrome,
+  and recovery took a second full stall (seen when testing by freezing the
+  browser with SIGSTOP). The flag goes up before the kill: the kill
+  unblocks the scrape at once, and set afterwards it lost that race. With
+  both, a frozen browser was back in 11 s, one round, its match kept.
+  150 s clears soccerdata's slowest honest retry.
+- `quit()` on a dead browser is given 20 s, then its processes are killed.
+- Each league closes its browser when it ends: soccerdata never does, and
+  one from the 28 Sept backfill was still running nearly three days later.
+- Matches still without JSON after the batches get a second pass.
+- `--parallel N`: leagues in separate processes. Testing it on 2026/27
+  (5 leagues, 3 at a time) took 6.5 min, mostly fixture-list fetches. The
+  four logged 2025/26 leagues took ~9 h one after another, about half of
+  it stalls.
+  This replaces `scripts/ingest_watchdog.sh`.
 - The WhoScored subclass must stay named `WhoScored`: soccerdata looks up
   valid leagues by `cls.__name__`.
 
@@ -202,10 +225,8 @@ Scraper hardening (all in `scripts/ingest_events.py` / `ingest_watchdog.sh`):
    (c) season-by-season context in the app. Decide on 2023/24 after (a).
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-3. Ingest hardening: ad-blocking, page-load cap and watchdog are done.
-   Still open: concurrency, and Chrome sessions dying mid-page (2 in 612
-   matches with ads blocked, vs ~1 per 40 without; soccerdata usually
-   recovers, the watchdog covers the rest).
+3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening"). Still
+   open: captchas -- soccerdata can't solve them headless; none seen yet.
 4. Web app: first version done (search, style profile, similar players with
    the set-piece and level filters, side-by-side comparison; state in the
    URL); it picks up new data without a restart. Now becoming a public
