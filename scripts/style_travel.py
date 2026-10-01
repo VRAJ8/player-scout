@@ -2,7 +2,8 @@
 """Does style travel? Players who changed club between seasons, against
 players who stayed.
 
-    python scripts/style_travel.py                                  # the engine's 15-match window
+    python scripts/style_travel.py                                  # 2024/25 -> 2025/26, 15-match window
+    python scripts/style_travel.py --seasons 2324 2425 2526         # both changes of season, pooled
     python scripts/style_travel.py --last-n 38 --min-minutes 900 --min-starts 10   # whole seasons
 
 Builds the index on one season alone and on the next alone -- each from a
@@ -143,10 +144,38 @@ def team_pull(df: pd.DataFrame, a, b) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index("player_id")
 
 
+def transition(early: str, late: str, sides: dict) -> dict:
+    """Everything the report needs for one change of season."""
+    a, club_a, pct_a, _ = sides[early]
+    b, club_b, pct_b, minutes = sides[late]
+    df = pairs(a, b, club_a, club_b)
+    same = df[(df["role"] == df["role_b"]) & (df["status"] != "mixed")]
+    res = self_match(same, a, b)
+    res["minutes"] = minutes.reindex(res.index)
+    feats = [f for f in a.feature_cols if f in pct_a.columns]
+    persist = pd.concat({
+        "early": pct_a.loc[same.index, feats], "late": pct_b.loc[same.index, feats],
+    }, axis=1).assign(status=same["status"])
+    return {"label": f"{early} -> {late}", "a": a, "b": b, "pairs": df, "same": same,
+            "res": res.assign(transition=f"{early} -> {late}"), "persist": persist,
+            "features": feats, "pull": team_pull(same, a, b)}
+
+
+def shuffled_pull(t: dict, rng) -> pd.Series:
+    """Team pull with each mover given another same-role mover's two clubs."""
+    mv = t["same"][t["same"]["status"] == "mover"].loc[t["pull"].index]
+    perm = rng.permutation(len(mv))
+    shuffled = mv.copy()
+    shuffled[["club_a", "club_b"]] = mv[["club_a", "club_b"]].to_numpy()[perm]
+    shuffled = shuffled[shuffled["role"].to_numpy() == mv["role"].to_numpy()[perm]]
+    p = team_pull(shuffled, t["a"], t["b"])
+    return p["pull"] if len(p) else pd.Series(dtype=float)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--from-season", default="2425")
-    ap.add_argument("--to-season", default="2526")
+    ap.add_argument("--seasons", nargs="+", default=["2425", "2526"],
+                    help="two or more seasons; each change to the next is a transition, pooled")
     ap.add_argument("--last-n", type=int, default=15)
     ap.add_argument("--min-minutes", type=int, default=270)
     ap.add_argument("--min-starts", type=int, default=5)
@@ -154,22 +183,28 @@ def main() -> None:
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
 
-    a, club_a, pct_a, _ = season_side(args.from_season, args.last_n, args.min_minutes, args.min_starts)
-    b, club_b, pct_b, minutes = season_side(args.to_season, args.last_n, args.min_minutes, args.min_starts)
-    df = pairs(a, b, club_a, club_b)
-    counts = df.groupby("status").size().to_dict()
-    changed = (df["role"] != df["role_b"]).groupby(df["status"]).mean()
-    print(f"{args.from_season} -> {args.to_season}, last {args.last_n} matches of each season "
-          f"({args.min_minutes}+ min, {args.min_starts}+ starts): {len(df)} players in both")
-    print(f"  stayed {counts.get('stayer', 0)}, changed club {counts.get('mover', 0)}, "
-          f"changed club inside a window {counts.get('mixed', 0)} (left out)")
-    print(f"  main role changed: stayers {changed.get('stayer', 0):.0%}, "
-          f"movers {changed.get('mover', 0):.0%} -- compared only where it didn't")
+    sides = {s: season_side(s, args.last_n, args.min_minutes, args.min_starts)
+             for s in args.seasons}
+    ts = [transition(e, l, sides) for e, l in zip(args.seasons, args.seasons[1:])]
 
-    same = df[(df["role"] == df["role_b"]) & (df["status"] != "mixed")]
-    res = self_match(same, a, b)
+    print(f"Last {args.last_n} matches of each season ({args.min_minutes}+ min, "
+          f"{args.min_starts}+ starts)")
+    for t in ts:
+        df = t["pairs"]
+        counts = df.groupby("status").size().to_dict()
+        changed = (df["role"] != df["role_b"]).groupby(df["status"]).mean()
+        print(f"  {t['label']}: {len(df)} players in both; stayed {counts.get('stayer', 0)}, "
+              f"changed club {counts.get('mover', 0)}, inside a window "
+              f"{counts.get('mixed', 0)} (left out); main role changed: stayers "
+              f"{changed.get('stayer', 0):.0%}, movers {changed.get('mover', 0):.0%} "
+              f"(compared only where it didn't)")
+
+    res = pd.concat([t["res"] for t in ts])
     summarise(res, "Does his later vector find his own earlier one, among everyone in his role?")
     print("  (by chance: finds self under 1% -- pools of 60-430 -- median rank half the pool)")
+    if len(ts) > 1:
+        for t in ts:
+            summarise(t["res"], f"  {t['label']} alone")
 
     print("\nBy role (finds self / median rank):")
     for role, g in res.groupby("role"):
@@ -177,12 +212,13 @@ def main() -> None:
         for name, s in (("stayers", g[g["status"] == "stayer"]), ("movers", g[g["status"] == "mover"])):
             parts.append(f"{name} {len(s):3d}: {(s['rank'] == 1).mean():4.0%} / {s['rank'].median():4.0f}"
                          if len(s) else f"{name}   0")
-        print(f"  {role:3} pool {int(g['pool'].iloc[0]):3d}   " + "   ".join(parts))
+        print(f"  {role:3} pool {int(g['pool'].median()):3d}   " + "   ".join(parts))
 
-    feats = [f for f in a.feature_cols if f in pct_a.columns]
-    per = feature_persistence(same, pct_a, pct_b, feats)
-    print("\nWhich traits travel: rank correlation of a player's percentile across the "
-          "two seasons")
+    feats = ts[0]["features"]
+    persist = pd.concat([t["persist"] for t in ts], ignore_index=True)
+    per = feature_persistence(persist, persist["early"], persist["late"], feats)
+    print("\nWhich traits travel: rank correlation of a player's percentile across "
+          "consecutive seasons")
     print(f"  {'feature':28}{'trait':14}{'stayers':>9}{'movers':>8}{'drop':>7}")
     for f, r in per.sort_values("drop", ascending=False).iterrows():
         print(f"  {f:28}{r['trait']:14}{r['stayer']:9.2f}{r['mover']:8.2f}{r['drop']:7.2f}")
@@ -191,37 +227,28 @@ def main() -> None:
     for t, r in by_trait.iterrows():
         print(f"  {t:42}{r['stayer']:9.2f}{r['mover']:8.2f}{r['drop']:7.2f}")
 
-    pull = team_pull(same, a, b)
+    pull = pd.concat([t["pull"]["pull"] for t in ts if len(t["pull"])])
     if len(pull):
         rng = np.random.default_rng(0)
         print(f"\nTeam pull, movers with players in his role at both clubs ({len(pull)}): "
-              f"cos(his change, new club - old club) mean {pull['pull'].mean():.2f}, "
-              f"median {pull['pull'].median():.2f}, positive for {(pull['pull'] > 0).mean():.0%}")
-        # Null: the same movers, each with another mover's pair of clubs.
-        mv = same[same["status"] == "mover"].loc[pull.index]
-        null = []
-        for _ in range(200):
-            shuffled = mv.copy()
-            perm = rng.permutation(len(mv))
-            shuffled[["club_a", "club_b"]] = mv[["club_a", "club_b"]].to_numpy()[perm]
-            shuffled = shuffled[shuffled["role"].to_numpy() == mv["role"].to_numpy()[perm]]
-            p = team_pull(shuffled, a, b)
-            if len(p):
-                null.append(p["pull"].mean())
+              f"cos(his change, new club - old club) mean {pull.mean():.2f}, "
+              f"median {pull.median():.2f}, positive for {(pull > 0).mean():.0%}")
+        null = [pd.concat([shuffled_pull(t, rng) for t in ts if len(t["pull"])]).mean()
+                for _ in range(200)]
         print(f"  with clubs shuffled between movers of the same role: mean "
               f"{np.mean(null):.2f} (95% of shuffles {np.percentile(null, 2.5):.2f} "
               f"to {np.percentile(null, 97.5):.2f})")
 
     if not args.show:
         return
-    movers = res[res["status"] == "mover"].copy()
-    movers["minutes"] = minutes.reindex(movers.index)
+    movers = res[res["status"] == "mover"]
     show = movers.sort_values("minutes", ascending=False).head(args.show)
-    print(f"\nThe {args.show} movers with the most {args.to_season} minutes, best kept first:")
+    print(f"\nThe {args.show} movers with the most minutes in the later season, best kept first:")
     for _, r in show.sort_values("rank").iterrows():
         note = "himself" if r["rank"] == 1 else f"{r['closest_other']} ({r['closest_other_sim']:.2f})"
-        print(f"  {r['player'][:24]:24} {r['role']:3} {r['club_a'][:14]:>14} -> {r['club_b'][:14]:14}"
-              f" rank {r['rank']:3d}/{r['pool']:<4d} self {r['self_sim']:.2f}   closest: {note}")
+        print(f"  {r['player'][:22]:22} {r['role']:3} {r['club_a'][:14]:>14} -> {r['club_b'][:14]:14}"
+              f" {r['transition'][-4:]} rank {r['rank']:3d}/{r['pool']:<4d} self {r['self_sim']:.2f}"
+              f"   closest: {note}")
 
 
 if __name__ == "__main__":

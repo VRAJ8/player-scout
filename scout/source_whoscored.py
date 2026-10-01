@@ -39,9 +39,17 @@ def _in_box(x: float, y: float) -> bool:
     return x >= BOX_X and BOX_Y_LO <= y <= BOX_Y_HI
 
 
+class NoEventData(ValueError):
+    """WhoScored has no event data for this match."""
+
+
 def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read one cached WhoScored match into (events, players)."""
     raw = json.loads(Path(path).read_text())
+    if raw is None:
+        # A match Opta didn't cover (Rennes-Metz, 13 Aug 2023, "matchIsOpta":
+        # false) has no match centre; soccerdata caches the answer as null.
+        raise NoEventData(f"WhoScored has no event data for match {Path(path).stem}")
 
     rows = []
     for e in raw.get("events", []):
