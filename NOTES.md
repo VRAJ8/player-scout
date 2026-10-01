@@ -132,11 +132,13 @@ caffeinate -s nohup python scripts/ingest_events.py --season 2425 --parallel 3 >
 ```
 
 Each league runs in its own process and browser, logging to
-`logs/ingest_<season>_<league>.log`; the main log gets a line every 30 s
-with the matches cached per league. `caffeinate -s` only holds off sleep on
-mains power. A league's aggregates are written only after all its matches
-are fetched. Stopping (Ctrl-C, or SIGINT to the main process) loses
-nothing: every league keeps its cached JSON and the next run resumes.
+`logs/ingest_<season>_<league>.log` (appended to, so a resumed run keeps
+the earlier part); the main log gets a line every 30 s with the matches
+cached per league. `caffeinate -s` only holds off sleep on mains power; on
+battery, add `caffeinate -i -w <pid> &` for the run's pid (a closed lid
+still sleeps). A league's aggregates are written only after all its
+matches are fetched. Stopping (Ctrl-C, or SIGINT to the main process)
+loses nothing: every league keeps its cached JSON and the next run resumes.
 
 Ingest is headless by default (a visible Chrome window steals focus on every
 page load). `--no-headless` only if a run stalls — soccerdata can't solve a
@@ -184,6 +186,16 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
   Liga, Serie A; 306 × Bundesliga, Ligue 1), 0 unavailable, 54,336
   player-match rows. Windows now span the season boundary: 1,815 players
   clear 270 min and 5 starts in their last 15 matches.
+- 2024/25 backfill: done 30 Sept 2026 with `--parallel 3`. All 1,752
+  matches, 54,286 player-match rows, 2,708 players; about 2 h 10 min of
+  scraping (paused once, resumed), against ~9 h for 2025/26 one league at
+  a time. After the resume the stall watchdog never fired; 6 page retries
+  in the three big leagues, all soccerdata's own. Understat joined 1,751
+  games, 100% of minutes except the Bundesliga's 99.7%: it has no data at
+  all for Holstein Kiel-Bochum (9 Feb 2025) -- empty rosters, sent as []
+  -- so that game is skipped with a warning. The index still loads
+  2025/26 and 2026/27 only (`load_matches`); 2024/25 is there for the
+  checks in next steps item 1.
 - 2026/27: 230 matches (~4–6 rounds). 10 early EPL aggregates have no
   kickoff date (they predate the date column).
 - Eye test on the two-season data, all passing: van Dijk -> Orbán/Rrahmani/
@@ -217,9 +229,9 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
 
 ## Known rough edges / next steps
 
-1. Backfill 2024/25 (deferred, ~6 h unattended). It doesn't change the
-   15-match style window, but: (a) it tests whether similarity measures the
-   player or his team -- only 6 players have 900+ minutes at two clubs now,
+1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
+   the 15-match style window, but: (a) it tests whether similarity measures
+   the player or his team -- only 6 players have 900+ minutes at two clubs now,
    summer-2025 movers would add a full season at each; (b) set-piece
    ratings firm up (median taker 58 deliveries, reliability 0.37 -> ~0.54);
    (c) season-by-season context in the app. Decide on 2023/24 after (a).

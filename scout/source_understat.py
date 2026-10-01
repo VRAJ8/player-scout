@@ -111,11 +111,17 @@ def match_rows(d: dict) -> pd.DataFrame:
 
     xA is credited from the shots, not the roster's xA field, because the
     roster total mixes open play with corners and set pieces.
+
+    A match Understat has no data for (Holstein Kiel-Bochum, 9 Feb 2025)
+    comes back with empty rosters, sent as [] rather than {}: no rows.
     """
+    def players(side: str) -> list[dict]:
+        roster = d["rosters"][side]
+        return list(roster.values()) if isinstance(roster, dict) else list(roster)
+
     stats: dict[str, dict] = defaultdict(lambda: defaultdict(float))
     for side in ("h", "a"):
-        roster = d["rosters"][side].values()
-        by_name = {p["player"]: p["player_id"] for p in roster}
+        by_name = {p["player"]: p["player_id"] for p in players(side)}
         for shot in d["shots"][side]:
             xg, sit = float(shot["xG"]), shot["situation"]
             shooter = stats[shot["player_id"]]
@@ -134,7 +140,7 @@ def match_rows(d: dict) -> pd.DataFrame:
 
     rows = []
     for side in ("h", "a"):
-        for p in d["rosters"][side].values():
+        for p in players(side):
             minutes = float(p["time"])
             if minutes <= 0:
                 continue

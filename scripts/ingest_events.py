@@ -352,7 +352,7 @@ def run_parallel(leagues: list[str], args) -> None:
             while queue and len(running) < args.parallel:
                 league = queue.pop(0)
                 path = LOGS / f"ingest_{args.season}_{_slug(league)}.log"
-                fh = path.open("w")
+                fh = path.open("a")  # a resumed run keeps the earlier part
                 proc = subprocess.Popen([sys.executable, __file__, "--league", league, *flags],
                                         stdout=fh, stderr=subprocess.STDOUT)
                 running[league] = (proc, fh)
@@ -377,7 +377,7 @@ def run_parallel(leagues: list[str], args) -> None:
             except subprocess.TimeoutExpired:
                 proc.kill()
             fh.close()
-        raise
+        raise SystemExit(130)  # skips the combine, without a traceback
     if failed:
         print(f"!! failed: {', '.join(failed)} -- see their logs; rerun to resume", flush=True)
 

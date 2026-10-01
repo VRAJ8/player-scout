@@ -39,6 +39,12 @@ def test_match_rows_split_xg_and_xa_by_situation():
     assert rows.loc[2, "xa_sp"] == pytest.approx(0.4)           # kept out of style
 
 
+def test_match_without_data_has_no_rows():
+    # Understat sends an empty roster as [] (Holstein Kiel-Bochum, 9 Feb 2025)
+    d = {"rosters": {"h": [], "a": []}, "shots": {"h": [], "a": []}}
+    assert match_rows(d).empty
+
+
 def test_name_score():
     assert name_score("Vinícius Júnior", "Vinicius Junior") == 1.0
     assert name_score("Son Heung-min", "Heung-Min Son") == 1.0
