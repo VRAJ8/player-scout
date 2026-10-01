@@ -115,6 +115,7 @@ python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season f
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
 pytest -q                                               # tests, synthetic data, ~1 s
 python scripts/export_site.py                           # index -> web/public/data (the site's data)
+python scripts/style_travel.py                          # do movers still match themselves? (2024/25 -> 2025/26)
 npm run dev --prefix web                                # the site on :5173, no API needed
 npm test --prefix web                                   # browser engine vs scout.search
 uvicorn api.main:app --reload                           # JSON API on :8000 (/docs), optional
@@ -227,6 +228,45 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
 - `--min-minutes` default is 270 for an early season; raise toward 900 as
   the season matures.
 
+## Does style travel? (1 Oct 2026)
+
+`scripts/style_travel.py`: the index built on 2024/25 alone and on 2025/26
+alone, each from a player's last 15 matches, ranked against that season's
+players. Of 1,148 players in both, compared where the main role held: 658
+stayed at their club, 176 changed club (82 of them league). Does his
+2025/26 vector find his own 2024/25 one among everyone in his role (pools
+of 80-426; by chance under 1%, median rank half the pool)?
+
+- Stayers find themselves 22% of the time (top 5: 46%, median rank 7);
+  movers 9% (31%, median 15). Over whole seasons (`--last-n 38
+  --min-minutes 900 --min-starts 10`): stayers 46% (median rank 2), movers
+  21% (median 6). The engine mostly measures the player -- a mover's old
+  self is in his top 5 of ~300 half the time over a season -- but a change
+  of team halves how often he finds himself. Stayers keep their teammates
+  and coach too, so their rate includes the team; movers aren't a random
+  sample either (role, age, career stage).
+- Team traits: passing volume most (rank correlation across seasons,
+  stayers -> movers: pass accuracy 0.74 -> 0.46, passes per 90 0.76 ->
+  0.55, long-ball share, pass length), then positioning (touch spread,
+  middle-third share) and, over whole seasons, shooting volume. Player
+  traits, the same for both: take-ons, crosses, being fouled, passes into
+  the box, key passes, attacking-third touch share.
+- By role: centre-backs and strikers depend most on the team (mover CBs'
+  median rank 46 vs stayers' 13; no striker mover found himself over 15
+  matches); central midfielders least.
+- A mover changes toward his new club: his change points from his old
+  club's 2024/25 players in his role toward his new club's (cosine 0.14,
+  positive for 72%; 0.01 with clubs shuffled between movers, 95% of
+  shuffles -0.08 to 0.09). Højlund (Man Utd -> Napoli) now matches
+  Lukaku's 2024/25 first, the player he replaced.
+- Eye test, the most-played movers: Akanji, Alderete and Remberg find
+  themselves; Zubimendi ranks 7th, Modrić 8th; João Pedro (Brighton ->
+  Chelsea, 144th) and Gudmundsson (Lille -> Leeds, 216th) changed most.
+- Next: adjust passing volume for the team (e.g. a player's share of his
+  team's passes rather than passes per 90) and re-run: the mover-stayer
+  gap should narrow without the stayers dropping. This test is the
+  yardstick for any change aimed at measuring the player, not his team.
+
 ## Known rough edges / next steps
 
 1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
@@ -235,6 +275,7 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
    summer-2025 movers would add a full season at each; (b) set-piece
    ratings firm up (median taker 58 deliveries, reliability 0.37 -> ~0.54);
    (c) season-by-season context in the app. Decide on 2023/24 after (a).
+   (a) answered 1 Oct 2026: see "Does style travel?".
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
 3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening"). Still
