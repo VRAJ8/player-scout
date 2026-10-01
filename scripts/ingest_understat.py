@@ -59,6 +59,10 @@ def build_season(season: str) -> pd.DataFrame:
             print(f"  !! {league}: {len(fx_all) - len(fx)} fixtures not fetched yet")
         for m in fx.itertuples():
             rows = match_rows(json.loads(match_path(league, season, m.us_game_id).read_text()))
+            if rows.empty:
+                print(f"  !! {league} game {m.us_game_id} ({m.home}-{m.away}, {m.date[:10]}): "
+                      "Understat has no data for it -- skipped")
+                continue
             rows["us_game_id"], rows["date"] = m.us_game_id, m.date
             rows["home"], rows["away"], rows["league"] = m.home, m.away, league
             frames.append(rows)
