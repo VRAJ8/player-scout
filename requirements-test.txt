@@ -13,3 +13,5 @@ psutil>=5.9
 # tests/test_pipeline.py loads the Dagster definitions and runs the checks
 dagster>=1.13
 duckdb>=1.1
+# the football reference panel (scout/football_panel.yaml)
+pyyaml>=6.0

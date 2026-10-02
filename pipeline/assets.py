@@ -178,6 +178,11 @@ def understat_xg(context: dg.AssetExecutionContext):
         dg.AssetCheckSpec("browser_engine_matches_python", asset="site_data", blocking=True,
                           description="The TypeScript engine gives scout.search's answer for "
                                       "every player, 5 filter settings each."),
+        dg.AssetCheckSpec("matches_football_panel", asset="site_data",
+                          description="The lists keep enough of the football reference panel "
+                                      "(scout/football_panel.yaml): who a person says should be "
+                                      "near the top. A warning: lists move with form, and the "
+                                      "call is a person's."),
     ],
 )
 def site_data(context: dg.AssetExecutionContext):
@@ -200,6 +205,21 @@ def site_data(context: dg.AssetExecutionContext):
     yield dg.AssetCheckResult(check_name="browser_engine_matches_python", passed=code == 0,
                               metadata={"answers": answers, "log": dg.MetadataValue.path(str(parity_log)),
                                         "last lines": tail(parity_log, 8)})
+    out = LOGS / "football_panel.json"
+    code, panel_log = call([sys.executable, "scripts/football_panel.py", "--out", str(out)],
+                           "football_panel")
+    if code == 0 and out.exists():
+        p = json.loads(out.read_text())
+        yield dg.AssetCheckResult(
+            check_name="matches_football_panel", severity=dg.AssetCheckSeverity.WARN,
+            passed=p["met"] >= p["warn_below"],
+            metadata={"met": f"{p['met']} of {p['total']}", "warn below": p["warn_below"],
+                      "misses": dg.MetadataValue.md("\n".join(f"- {m}" for m in p["misses"]) or "none")})
+    else:
+        yield dg.AssetCheckResult(check_name="matches_football_panel", passed=False,
+                                  severity=dg.AssetCheckSeverity.WARN,
+                                  metadata={"log": dg.MetadataValue.path(str(panel_log)),
+                                            "last lines": tail(panel_log, 8)})
 
 
 def live_generated_at(url: str = SITE_URL, tries: int = 6) -> str | None:

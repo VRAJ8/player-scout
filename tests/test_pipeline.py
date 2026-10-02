@@ -75,7 +75,8 @@ def test_data_checks_block_and_the_warnings_do_not():
              for spec in a.check_specs}
     assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
                      "fresh": False, "covers_95pct_of_minutes": True,
-                     "browser_engine_matches_python": True, "serves_this_export": False}
+                     "browser_engine_matches_python": True, "matches_football_panel": False,
+                     "serves_this_export": False}
 
 
 # --- gating: the real job, scripts stubbed ----------------------------------------
@@ -92,6 +93,11 @@ def stubbed(tmp_path, monkeypatch):
     (web / "public" / "data" / "meta.json").write_text(json.dumps(
         {"players": 10, "matches": 5, "latest_match": "2026-09-20", "generated_at": "now"}))
     (web / ".parity" / "expected.json").write_text("[]")
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "football_panel.json").write_text(json.dumps(
+        {"met": 21, "total": 30, "warn_below": 19, "misses": []}))
+    monkeypatch.setattr(assets, "LOGS", logs)
     ran = []
     monkeypatch.setattr(assets, "run", lambda context, cmd, name, cwd=None: ran.append(name) or log)
     monkeypatch.setattr(assets, "call", lambda cmd, name, cwd=None: (0, log))
@@ -145,3 +151,12 @@ def test_a_stale_season_warns_but_does_not_stop(stubbed):
     assert result.success and "site_data" in built
     fresh = [e for e in result.get_asset_check_evaluations() if e.check_name == "fresh"]
     assert fresh and not fresh[0].passed
+
+
+def test_a_football_panel_miss_warns_but_does_not_stop(stubbed, tmp_path):
+    (tmp_path / "logs" / "football_panel.json").write_text(json.dumps(
+        {"met": 12, "total": 30, "warn_below": 19, "misses": ["Davies: Nuno Mendes #31 (≤10)"]}))
+    result, built = _refresh()
+    assert result.success and "site_data" in built
+    panel = [e for e in result.get_asset_check_evaluations() if e.check_name == "matches_football_panel"]
+    assert panel and not panel[0].passed
