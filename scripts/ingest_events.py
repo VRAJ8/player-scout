@@ -333,8 +333,9 @@ def _cached(league: str, season: str) -> int:
     return len(list((WHOSCORED_DATADIR / "events" / f"{league}_{season}").glob("*.json")))
 
 
-def run_parallel(leagues: list[str], args) -> None:
-    """Scrape several leagues at once, each in its own process and browser.
+def run_parallel(leagues: list[str], args) -> list[str]:
+    """Scrape several leagues at once, each in its own process and browser;
+    the leagues that failed.
 
     Each child is this script with --league and --no-combine, logging to
     logs/ingest_<season>_<league>.log, with its own stall watchdog. The
@@ -380,6 +381,7 @@ def run_parallel(leagues: list[str], args) -> None:
         raise SystemExit(130)  # skips the combine, without a traceback
     if failed:
         print(f"!! failed: {', '.join(failed)} -- see their logs; rerun to resume", flush=True)
+    return failed
 
 
 def main() -> None:
@@ -425,8 +427,11 @@ def main() -> None:
     leagues = [] if offline else [args.league] if args.league else list(LEAGUES)
 
     if args.parallel > 1 and len(leagues) > 1:
-        run_parallel(leagues, args)
+        failed_leagues = run_parallel(leagues, args)
         combine_season(args.season)
+        # The exit code is all a scheduler sees: a failed league must fail the run.
+        if failed_leagues:
+            sys.exit(1)
         return
 
     failed = False

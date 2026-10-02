@@ -46,6 +46,7 @@ scout/touchmap.py          touch counts on a pitch grid over the style window (s
 scout/travel.py            does style travel? movers vs stayers, season to season (report + site)
 scout/seasons.py           each completed season's profile, for the player pages' season by season
 scripts/scout.py           CLI
+pipeline/                  Dagster: the steps above as assets, with quality checks; scripts/refresh.py runs it
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
 ```
@@ -122,6 +123,8 @@ python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser c
 pytest -q                                               # tests, synthetic data, ~1 s
 python scripts/export_site.py                           # index -> web/public/data (the site's data)
 python scripts/style_travel.py                          # do movers still match themselves? (every completed change of season)
+python scripts/refresh.py                               # the pipeline: new matches -> xG -> checked export (add --deploy)
+scripts/pipeline_ui.sh                                  # Dagster UI on :3000: graph, runs, checks, backfills
 npm run dev --prefix web                                # the site on :5173, no API needed
 npm test --prefix web                                   # browser engine vs scout.search
 uvicorn api.main:app --reload                           # JSON API on :8000 (/docs), optional
@@ -186,6 +189,62 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
   This replaces `scripts/ingest_watchdog.sh`.
 - The WhoScored subclass must stay named `WhoScored`: soccerdata looks up
   valid leagues by `cls.__name__`.
+
+## Orchestration (Dagster, 1 Oct 2026)
+
+`pipeline/` runs the steps as Dagster assets -- data the pipeline keeps up
+to date, each knowing what it depends on:
+
+```
+whoscored_events [season] -> understat_xg [season] -> site_data -> live_site
+ ingest_events.py --parallel 3   ingest_understat.py    export_site.py    vercel build
+                                                         --parity          + deploy
+```
+
+- The work stays in the scripts; each runs as its own process
+  (`assets.call`, output appended to `logs/pipeline/<step>.log`). The
+  scraper drives Chrome and installs its own logging, signals and stall
+  watchdog, none of which belongs inside the orchestrator. The exit code is
+  the contract: a parallel ingest with a failed league used to exit 0 (it
+  printed a warning) -- now 1, after combining the leagues that worked
+  (tests/test_ingest_exit.py).
+- The two ingest assets are partitioned by season ('2324' ... the current
+  one, from `current_season()`, so a new season appears in August). A
+  refresh builds the current slice; a backfill is choosing older ones in
+  the UI. Season is fine-grained enough because the ingest skips cached
+  matches.
+- Checks run inside each step on what it wrote, in SQL over the parquet
+  files with DuckDB (`pipeline/checks.py`). Blocking -- a failure stops
+  everything downstream: one row per (match, player), all five leagues
+  present, Understat covers 95%+ of minutes (the index's own floor), the
+  browser engine matches Python on every answer. Warnings only: the
+  current season's latest kickoff within 10 days (an international break is
+  two weeks), the live site serving the export just deployed.
+- Retries: the ingest once after 5 min (it resumes from its cache), Understat
+  twice after 2 min.
+- Jobs: `refresh` (one season: events, xG, checked export) and `deploy`
+  (live_site). Deploying stays a separate decision: `scripts/refresh.py
+  --deploy` or the UI's button.
+- Schedule: launchd runs `scripts/refresh.py` Tuesday and Friday 07:30
+  (`scripts/com.player-scout.refresh.plist`, under caffeinate -i; install
+  with `cp` + `launchctl load`, see the file). Not Dagster's scheduler: it
+  needs a daemon up all the time and skips ticks missed while the laptop
+  sleeps; launchd runs a missed job on wake. Runs land in `.dagster/`
+  (DAGSTER_HOME, SQLite, gitignored but for `dagster.yaml`, telemetry off),
+  so the UI (`scripts/pipeline_ui.sh`) shows scheduled runs too. A failed
+  run posts a macOS notification and exits 1.
+- First real run, 1 Oct 2026, in the international break (no top-five match
+  between 21 Sept and 10 Oct): 6.6 min -- 5 min of it the ingest reading
+  fixture lists to find 0 new matches, 11 s of Understat, 1 min 22 s of
+  export and parity (9,325 answers). Every blocking check passed; `fresh`
+  warned (11 days), as designed, and didn't stop the export.
+- Why Dagster over Airflow (task-centred, and a scheduler, web server and
+  database to keep running) or Prefect (light, also task-centred): it thinks
+  in assets and partitions, which is how this project already reasons --
+  "is 2026/27's player-match table fresh and right?" Why DuckDB for the
+  checks: SQL straight over parquet, in-process, no loading a season into
+  pandas; Great Expectations is a framework for six checks, dbt tests need a
+  warehouse.
 
 ## State (late Sept 2026)
 
@@ -354,6 +413,26 @@ of 80-426; by chance under 1%, median rank half the pool)?
    2026 (1,865 players).
 5. WhoScored codes Barcelona's double pivot as DMC, so Pedri's main role is
    DM (he is CM as well now).
+
+Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
+6. Orchestrated pipeline: done 1 Oct 2026 (see "Orchestration").
+7. Learned, team-invariant player embeddings -- the flagship. The transfer
+   test says movers find their old self in their top 10 38% of the time,
+   stayers 57%: part of the vector is the team. Train an encoder where the
+   same player in different windows is close (contrastive) and an
+   adversarial head can't recover his club (gradient reversal). Train on
+   2023/24 -> 2024/25, test on 2024/25 -> 2025/26; recall@1/5/10 for movers
+   and stayers against today's engine. Ships as vectors.json; the browser
+   engine doesn't change.
+8. Scouting reports by an LLM, generated in batch at export time from the
+   structured profile, with an automated faithfulness check (every number
+   verified against the data in code, unsupported claims judged); pass
+   rate and cost tracked. Optional: plain-English search via tool calls.
+9. Action values (xT, VAEP via socceraction) from the raw events: a second
+   axis beside style, with time-based splits and calibration.
+10. A write-up: does a similarity engine measure the player or his team?
+Not planned: Kafka, Spark, Kubernetes, a feature store -- ~54k rows a
+season, updated twice a week, needs none of them.
 
 ## Web app
 

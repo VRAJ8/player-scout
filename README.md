@@ -200,6 +200,10 @@ python scripts/scout.py "Rodri" --explain "Casemiro"       # trait by trait
 python scripts/export_site.py                      # -> web/public/data
 npm install --prefix web && npm run dev --prefix web   # site on :5173
 
+# the pipeline (Dagster): new matches -> xG -> export, each step checked
+python scripts/refresh.py                          # the current season; --deploy to publish
+scripts/pipeline_ui.sh                             # UI on :3000: asset graph, runs, checks
+
 # deploy to Vercel: build locally, where the data is, and upload the build
 cd web && vercel build --prod && vercel deploy --prebuilt --prod
 
@@ -229,6 +233,7 @@ scout/site_export.py         the static bundle the site searches
 scout/travel.py              does style travel? movers against stayers, season to season
 scout/seasons.py             each completed season's profile, for the player pages
 scripts/export_site.py       index -> web/public/data
+pipeline/                    Dagster assets + DuckDB quality checks; scripts/refresh.py runs it
 api/main.py                  FastAPI, with live reload (optional)
 web/src/engine/              the search, ported to TypeScript
 web/                         React + TypeScript site (Vite, Motion, GSAP, d3)
@@ -257,6 +262,11 @@ not affiliated with either site.
 
 ## Next
 
+- Learned, team-invariant player embeddings, trained against the transfer
+  test: movers should find themselves as often as stayers.
+- Scouting reports written by an LLM from each player's profile, with every
+  number checked against the data.
+- Action values (xT, VAEP) from the raw events, beside style.
 - More leagues — the pipeline is league-agnostic.
 - Comparable-transfer valuation: price a player off what his nearest
   neighbours sold for.

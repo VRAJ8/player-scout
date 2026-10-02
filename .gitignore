@@ -8,3 +8,7 @@ data/raw/
 data/processed/
 logs/
 downloaded_files/
+
+# Dagster run history (DAGSTER_HOME); only the config is tracked
+.dagster/*
+!.dagster/dagster.yaml

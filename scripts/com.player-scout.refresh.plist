@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Refresh the current season twice a week, after the weekend's and the
+  midweek's matches (scripts/refresh.py). Install:
+    cp scripts/com.player-scout.refresh.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.player-scout.refresh.plist
+  A run missed while the Mac slept happens when it wakes. caffeinate -i keeps
+  it awake for the run itself (not with the lid closed).
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.player-scout.refresh</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/caffeinate</string>
+        <string>-i</string>
+        <string>/Users/vrajpatel/Documents/player-scout/.venv/bin/python</string>
+        <string>/Users/vrajpatel/Documents/player-scout/scripts/refresh.py</string>
+    </array>
+
+    <!-- Tuesday and Friday, 07:30 local -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>30</integer></dict>
+    </array>
+
+    <!-- launchd starts jobs with a bare PATH: npm (the parity check) lives in Homebrew -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <key>WorkingDirectory</key>
+    <string>/Users/vrajpatel/Documents/player-scout</string>
+    <key>StandardOutPath</key>
+    <string>/Users/vrajpatel/Documents/player-scout/logs/refresh-launchd.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/vrajpatel/Documents/player-scout/logs/refresh-launchd.err</string>
+</dict>
+</plist>

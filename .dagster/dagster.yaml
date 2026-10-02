@@ -1,0 +1,5 @@
+# Dagster's instance config. DAGSTER_HOME points here (scripts/refresh.py,
+# scripts/pipeline_ui.sh); run history lands next to this file, in SQLite,
+# and is gitignored. No telemetry.
+telemetry:
+  enabled: false
