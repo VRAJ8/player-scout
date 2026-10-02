@@ -436,10 +436,22 @@ Dev CV, recall@10 (280 movers, 1,049 stayers; engine 45.0% and 71.0%):
   top-10, the metric fixed in advance, -1.3 [-7.5, +5.0] and +2.4 [-1.2,
   +6.5]. The test is underpowered at 80 movers (the dev effect sits inside
   its interval) and confirms the gain only near the top of the list.
-- Not shipped: it would change every list on the site; needs an eye test,
-  then a pipeline step with a quality gate (a retrained model that scores
-  below the current one can't ship). More movers would settle top-10:
-  2022/23 adds a transition.
+- Eye test, then rejected (2 Oct 2026). The learned weights, trained on
+  every player and dropped into the live index in place of the trait
+  weights, against today's engine: 6.6 of 10 names shared on average, but
+  the changes fail football sense. Davies lost Nuno Mendes, Cancelo and
+  Grimaldo -- the attacking full-backs -- for Curtis Jones and Matheus
+  Nunes; Olise and Yamal lost Kvaratskhelia; Pedri lost de Jong, Barella
+  and Fabián Ruiz; Kane's new names carry less threat (Baena 0.15 npxG/90,
+  Cunha 0.20; Mbappé fell from 4th to 8th). Rodri (9/10) and Rice (7/10,
+  all holding midfielders) were fine. The model cut exactly the attacking
+  output -- npxG, xA, big chances, progressive passes, final-third touches
+  -- because it is noisy over 10 matches, and that output is what makes an
+  attacking full-back attacking. It got better at finding a player's old
+  season and worse at "who plays like him": the proxy isn't the product
+  (Goodhart). Rule: the football eye test is the final say on any change
+  to the lists; a metric gain that fails it doesn't ship. Today's engine
+  stays.
 
 ## Known rough edges / next steps
 
@@ -490,8 +502,9 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
 6. Orchestrated pipeline: done 1 Oct 2026 (see "Orchestration").
 7. Learned, team-invariant player embeddings -- the flagship. First round
    done 2 Oct 2026 (see "Learned embeddings"): a 72-parameter learned
-   reweighting beats the engine in CV and on locked players' top 5, not yet
-   on top 10; not shipped. Original plan: The transfer
+   reweighting beat the engine on the transfer test but failed the football
+   eye test (it dropped attacking output), so today's engine stays.
+   Original plan: The transfer
    test says movers find their old self in their top 10 38% of the time,
    stayers 57%: part of the vector is the team. Train an encoder where the
    same player in different windows is close (contrastive) and an
