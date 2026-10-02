@@ -1,0 +1,5 @@
+# Not a package: this tells the Dagster CLI where the pipeline is, so
+# `dagster dev` and `dagster asset materialize` work from the repo root.
+[tool.dagster]
+module_name = "pipeline"
+code_location_name = "player-scout"

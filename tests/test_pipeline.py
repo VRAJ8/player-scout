@@ -1,0 +1,147 @@
+"""The pipeline (pipeline/): its SQL checks, its seasons, how its jobs are
+wired, and -- with the scripts stubbed out -- that a failed blocking check
+stops everything after it."""
+import json
+from datetime import date
+
+import dagster as dg
+import pandas as pd
+import pytest
+
+from builders import match_row, matches
+from pipeline import assets, checks, defs
+from scout.config import LEAGUES
+
+
+# --- the checks, on synthetic season files ------------------------------------------
+
+def _season(tmp_path, rows):
+    path = tmp_path / "player_matches.parquet"
+    matches(rows).assign(league="ENG-Premier League").to_parquet(path)
+    return path
+
+
+def test_checks_count_matches_rows_and_the_latest_kickoff(tmp_path):
+    rows = [match_row(p, g) for p in (1, 2) for g in (1, 2, 3)]
+    path = _season(tmp_path, rows)
+    assert checks.matches_per_league(path) == {"ENG-Premier League": 3}
+    assert checks.player_match_rows(path) == 6
+    assert checks.latest_kickoff(path) == date(2026, 1, 3)
+    assert checks.duplicate_player_matches(path) == 0
+
+
+def test_a_player_twice_in_one_match_is_a_duplicate(tmp_path):
+    path = _season(tmp_path, [match_row(1, 1), match_row(1, 1), match_row(2, 1)])
+    assert checks.duplicate_player_matches(path) == 1
+
+
+def test_understat_coverage_is_the_share_of_minutes_joined(tmp_path):
+    path = _season(tmp_path, [match_row(1, 1, minutes=90), match_row(2, 1, minutes=30)])
+    join = tmp_path / "join.parquet"
+    pd.DataFrame({"game_id": [1], "player_id": [1], "np_xg": [0.3]}).to_parquet(join)
+    cov = checks.understat_coverage(path, join)
+    assert cov["all"] == pytest.approx(90 / 120)
+    assert cov["ENG-Premier League"] == pytest.approx(90 / 120)
+
+
+# --- seasons -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("today, season", [
+    (date(2026, 10, 1), "2627"), (date(2027, 7, 31), "2627"), (date(2027, 8, 1), "2728")])
+def test_a_season_starts_in_august(today, season):
+    assert assets.current_season(today) == season
+
+
+def test_partitions_run_from_the_first_season_to_now():
+    assert assets.seasons_through("2627") == ["2324", "2425", "2526", "2627"]
+    assert assets.SEASONS.get_partition_keys()[-1] == assets.current_season()
+
+
+# --- wiring ------------------------------------------------------------------------
+
+def _selected(job_name):
+    job = defs.resolve_job_def(job_name)
+    return {k.to_user_string() for k in job.asset_layer.selected_asset_keys}
+
+
+def test_refresh_stops_short_of_deploying():
+    assert _selected("refresh") == {"whoscored_events", "understat_xg", "site_data"}
+    assert _selected("deploy") == {"live_site"}
+
+
+def test_data_checks_block_and_the_warnings_do_not():
+    specs = {spec.name: spec.blocking for a in (assets.whoscored_events, assets.understat_xg,
+                                                 assets.site_data, assets.live_site)
+             for spec in a.check_specs}
+    assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
+                     "fresh": False, "covers_95pct_of_minutes": True,
+                     "browser_engine_matches_python": True, "serves_this_export": False}
+
+
+# --- gating: the real job, scripts stubbed ----------------------------------------
+
+@pytest.fixture
+def stubbed(tmp_path, monkeypatch):
+    """The refresh job with every script replaced: each 'run' just logs, the
+    export's files are fakes, and the checks read whatever the test sets."""
+    log = tmp_path / "step.log"
+    log.write_text("ok\n")
+    web = tmp_path / "web"
+    (web / "public" / "data").mkdir(parents=True)
+    (web / ".parity").mkdir()
+    (web / "public" / "data" / "meta.json").write_text(json.dumps(
+        {"players": 10, "matches": 5, "latest_match": "2026-09-20", "generated_at": "now"}))
+    (web / ".parity" / "expected.json").write_text("[]")
+    ran = []
+    monkeypatch.setattr(assets, "run", lambda context, cmd, name, cwd=None: ran.append(name) or log)
+    monkeypatch.setattr(assets, "call", lambda cmd, name, cwd=None: (0, log))
+    monkeypatch.setattr(assets, "WEB", web)
+    monkeypatch.setattr(checks, "matches_per_league", lambda p: {lg: 10 for lg in LEAGUES})
+    monkeypatch.setattr(checks, "player_match_rows", lambda p: 300)
+    monkeypatch.setattr(checks, "latest_kickoff", lambda p: date.today())
+    monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 0)
+    monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.99})
+    return monkeypatch, ran
+
+
+def _refresh():
+    result = defs.resolve_job_def("refresh").execute_in_process(
+        partition_key=assets.current_season(), instance=dg.DagsterInstance.ephemeral(),
+        raise_on_error=False)
+    built = {e.asset_key.to_user_string() for e in result.get_asset_materialization_events()}
+    return result, built
+
+
+def test_a_clean_refresh_builds_every_asset(stubbed):
+    _, ran = stubbed
+    result, built = _refresh()
+    assert result.success
+    assert built == {"whoscored_events", "understat_xg", "site_data"}
+    assert ran == [f"whoscored_{assets.current_season()}", f"understat_{assets.current_season()}",
+                   "site_data"]
+
+
+def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
+    monkeypatch, ran = stubbed
+    monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 3)
+    result, built = _refresh()
+    assert not result.success
+    assert built == {"whoscored_events"}                 # written, but nothing built on it
+    assert len(ran) == 1
+
+
+def test_thin_understat_coverage_stops_the_export(stubbed):
+    monkeypatch, ran = stubbed
+    monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.90})
+    result, built = _refresh()
+    assert not result.success
+    assert "site_data" not in built and "site_data" not in ran
+
+
+def test_a_stale_season_warns_but_does_not_stop(stubbed):
+    monkeypatch, _ = stubbed
+    monkeypatch.setattr(checks, "latest_kickoff", lambda p: date(2000, 1, 1))
+    result, built = _refresh()
+    assert result.success and "site_data" in built
+    fresh = [e for e in result.get_asset_check_evaluations() if e.check_name == "fresh"]
+    assert fresh and not fresh[0].passed

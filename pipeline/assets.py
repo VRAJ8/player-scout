@@ -1,0 +1,246 @@
+"""The pipeline as Dagster assets: what the project produces, and in what order.
+
+    whoscored_events [season]   scripts/ingest_events.py        -> player_matches_<season>.parquet
+    understat_xg     [season]   scripts/ingest_understat.py     -> understat_join_<season>.parquet
+    site_data                   scripts/export_site.py --parity -> web/public/data/*.json
+    live_site                   vercel build + deploy           -> https://playslike.vercel.app
+
+An asset is a piece of data the pipeline keeps up to date. Dagster knows what
+each one depends on, runs them in that order, records every run, and draws
+the graph. The work stays in the scripts: each runs as its own process --
+the scraper drives Chrome and installs its own logging, signal handling and
+stall watchdog, none of which belongs inside the orchestrator -- and Dagster
+checks what they wrote. A failed blocking check stops everything downstream,
+so bad data never reaches the site.
+
+The two ingest assets are partitioned by season: one slice of the asset per
+season, built and checked on its own. A refresh builds the current season's
+slice; a backfill is choosing older ones. Season is fine-grained enough
+because the ingest skips matches it has already fetched -- re-running a
+season only fetches what's missing.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import time
+from datetime import date, datetime
+from pathlib import Path
+
+import dagster as dg
+import requests
+
+from pipeline import checks
+from scout.config import DATA_PROCESSED, LEAGUES, ROOT
+from scout.pipeline_events import MIN_UNDERSTAT_COVERAGE
+
+FIRST_SEASON = "2324"          # the earliest season ingested
+SITE_URL = "https://playslike.vercel.app"
+LOGS = ROOT / "logs" / "pipeline"
+WEB = ROOT / "web"
+STALE_DAYS = 10                # an international break is two weeks: a warning, not a stop
+
+
+def current_season(today: date | None = None) -> str:
+    """'2627' from August 2026 to July 2027: a season starts in August."""
+    today = today or date.today()
+    start = today.year if today.month >= 8 else today.year - 1
+    return f"{start % 100:02d}{(start + 1) % 100:02d}"
+
+
+def seasons_through(last: str, first: str = FIRST_SEASON) -> list[str]:
+    """Every season from `first` to `last`: '2324', '2425', ..."""
+    return [f"{y:02d}{y + 1:02d}" for y in range(int(first[:2]), int(last[:2]) + 1)]
+
+
+# Built when the code loads, so a new season appears on its own in August.
+SEASONS = dg.StaticPartitionsDefinition(seasons_through(current_season()))
+
+
+def call(cmd: list[str], log_name: str, cwd: Path = ROOT) -> tuple[int, Path]:
+    """Run a command as its own process, appending its output to
+    logs/pipeline/<log_name>.log: (exit code, log). The exit code is the
+    whole contract between a script and its scheduler."""
+    if shutil.which(cmd[0]) is None and not Path(cmd[0]).exists():
+        raise dg.Failure(f"{cmd[0]} isn't on PATH ({cwd})")
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / f"{log_name}.log"
+    with log.open("a") as fh:
+        fh.write(f"\n=== {datetime.now():%Y-%m-%d %H:%M:%S}  {' '.join(cmd)}\n")
+        fh.flush()
+        code = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT).returncode
+    return code, log
+
+
+def tail(log: Path, lines: int = 25) -> dg.MetadataValue:
+    text = "\n".join(log.read_text(errors="replace").splitlines()[-lines:])
+    return dg.MetadataValue.md(f"```\n{text}\n```")
+
+
+def run(context: dg.AssetExecutionContext, cmd: list[str], log_name: str, cwd: Path = ROOT) -> Path:
+    """call(), but a non-zero exit fails the step, with the end of its log attached."""
+    context.log.info(f"running {' '.join(cmd)} (log: {LOGS.relative_to(ROOT)}/{log_name}.log)")
+    code, log = call(cmd, log_name, cwd)
+    if code:
+        raise dg.Failure(description=f"{Path(cmd[1] if len(cmd) > 1 else cmd[0]).name} exited {code}",
+                         metadata={"log": dg.MetadataValue.path(str(log)), "last lines": tail(log)})
+    return log
+
+
+def season_files(season: str) -> tuple[Path, Path]:
+    return (DATA_PROCESSED / f"player_matches_{season}.parquet",
+            DATA_PROCESSED / f"understat_join_{season}.parquet")
+
+
+@dg.asset(
+    partitions_def=SEASONS,
+    group_name="ingest",
+    kinds={"python", "parquet"},
+    # The ingest resumes from its cache, so a retry only redoes what failed.
+    retry_policy=dg.RetryPolicy(max_retries=1, delay=300),
+    check_specs=[
+        dg.AssetCheckSpec("one_row_per_player_match", asset="whoscored_events", blocking=True,
+                          description="No (match, player) pair appears twice."),
+        dg.AssetCheckSpec("every_league_has_matches", asset="whoscored_events", blocking=True,
+                          description="All five leagues are in the season's file."),
+        dg.AssetCheckSpec("fresh", asset="whoscored_events",
+                          description=f"The current season's latest kickoff is within {STALE_DAYS} "
+                                      "days. A warning only: an international break is longer."),
+    ],
+)
+def whoscored_events(context: dg.AssetExecutionContext):
+    """Every played match's events from WhoScored, counted per player per match:
+    three leagues at a time, only matches not already cached."""
+    season = context.partition_key
+    log = run(context, [sys.executable, "scripts/ingest_events.py", "--season", season,
+                        "--parallel", "3"], f"whoscored_{season}")
+    path, _ = season_files(season)
+    leagues = checks.matches_per_league(path)
+    latest = checks.latest_kickoff(path)
+    yield dg.MaterializeResult(metadata={
+        "matches": sum(leagues.values()),
+        "player-match rows": checks.player_match_rows(path),
+        "latest kickoff": str(latest),
+        "matches per league": dg.MetadataValue.json(dict(sorted(leagues.items()))),
+        "file": dg.MetadataValue.path(str(path)),
+        "log": dg.MetadataValue.path(str(log)),
+    })
+    dupes = checks.duplicate_player_matches(path)
+    yield dg.AssetCheckResult(check_name="one_row_per_player_match", passed=dupes == 0,
+                              metadata={"duplicated pairs": dupes})
+    missing = [lg for lg in LEAGUES if not leagues.get(lg)]
+    yield dg.AssetCheckResult(check_name="every_league_has_matches", passed=not missing,
+                              metadata={"missing": ", ".join(missing) or "none"})
+    is_current = season == current_season()
+    age = (date.today() - latest).days if latest else None
+    yield dg.AssetCheckResult(
+        check_name="fresh", severity=dg.AssetCheckSeverity.WARN,
+        passed=not is_current or (age is not None and age <= STALE_DAYS),
+        metadata={"days since the latest kickoff": age, "current season": is_current})
+
+
+@dg.asset(
+    partitions_def=SEASONS,
+    deps=[whoscored_events],
+    group_name="ingest",
+    kinds={"python", "parquet"},
+    retry_policy=dg.RetryPolicy(max_retries=2, delay=120),     # a network call: retry sooner
+    check_specs=[
+        dg.AssetCheckSpec("covers_95pct_of_minutes", asset="understat_xg", blocking=True,
+                          description="The join matches 95%+ of the season's WhoScored minutes, "
+                                      "the floor the index builds on."),
+    ],
+)
+def understat_xg(context: dg.AssetExecutionContext):
+    """Every shot's xG and its assister from Understat, joined to the WhoScored rows."""
+    season = context.partition_key
+    log = run(context, [sys.executable, "scripts/ingest_understat.py", "--season", season],
+              f"understat_{season}")
+    coverage = checks.understat_coverage(*season_files(season))
+    yield dg.MaterializeResult(metadata={
+        "minutes covered": round(coverage["all"], 4),
+        "per league": dg.MetadataValue.json(
+            {lg: round(v, 4) for lg, v in sorted(coverage.items()) if lg != "all"}),
+        "log": dg.MetadataValue.path(str(log)),
+    })
+    yield dg.AssetCheckResult(check_name="covers_95pct_of_minutes",
+                              passed=coverage["all"] >= MIN_UNDERSTAT_COVERAGE,
+                              metadata={"coverage": round(coverage["all"], 4),
+                                        "floor": MIN_UNDERSTAT_COVERAGE})
+
+
+@dg.asset(
+    deps=[understat_xg],          # every season: the index, set pieces and seasons read them all
+    group_name="site",
+    kinds={"python", "json"},
+    check_specs=[
+        dg.AssetCheckSpec("browser_engine_matches_python", asset="site_data", blocking=True,
+                          description="The TypeScript engine gives scout.search's answer for "
+                                      "every player, 5 filter settings each."),
+    ],
+)
+def site_data(context: dg.AssetExecutionContext):
+    """The static bundle the site searches -- index, touch maps, season by season,
+    the transfer test -- plus scout.search's answers to check the browser engine."""
+    log = run(context, [sys.executable, "scripts/export_site.py", "--parity"], "site_data")
+    out = WEB / "public" / "data"
+    meta = json.loads((out / "meta.json").read_text())
+    yield dg.MaterializeResult(metadata={
+        "players": meta["players"],
+        "matches": meta["matches"],
+        "latest match": meta["latest_match"],
+        "generated at": meta["generated_at"],
+        "file sizes (kB)": dg.MetadataValue.json(
+            {f.name: round(f.stat().st_size / 1e3) for f in sorted(out.glob("*.json"))}),
+        "log": dg.MetadataValue.path(str(log)),
+    })
+    answers = len(json.loads((WEB / ".parity" / "expected.json").read_text()))
+    code, parity_log = call(["npm", "run", "test:parity"], "parity", cwd=WEB)
+    yield dg.AssetCheckResult(check_name="browser_engine_matches_python", passed=code == 0,
+                              metadata={"answers": answers, "log": dg.MetadataValue.path(str(parity_log)),
+                                        "last lines": tail(parity_log, 8)})
+
+
+def live_generated_at(url: str = SITE_URL, tries: int = 6) -> str | None:
+    """generated_at of the meta.json the public site serves (the CDN can lag a few seconds)."""
+    for i in range(tries):
+        try:
+            return requests.get(f"{url}/data/meta.json", timeout=15,
+                                headers={"Cache-Control": "no-cache"}).json()["generated_at"]
+        except (requests.RequestException, ValueError, KeyError):
+            time.sleep(5 * (i + 1))
+    return None
+
+
+@dg.asset(
+    deps=[site_data],
+    group_name="site",
+    kinds={"vercel"},
+    check_specs=[
+        dg.AssetCheckSpec("serves_this_export", asset="live_site",
+                          description="The public site's meta.json is the one just exported."),
+    ],
+)
+def live_site(context: dg.AssetExecutionContext):
+    """The public site: built here, where the data is (it isn't in git), and
+    uploaded to Vercel's production deployment."""
+    run(context, ["vercel", "build", "--prod"], "deploy", cwd=WEB)
+    log = run(context, ["vercel", "deploy", "--prebuilt", "--prod"], "deploy", cwd=WEB)
+    local = json.loads((WEB / "public" / "data" / "meta.json").read_text())["generated_at"]
+    live = live_generated_at()
+    yield dg.MaterializeResult(metadata={"url": dg.MetadataValue.url(SITE_URL),
+                                         "generated at": local, "log": dg.MetadataValue.path(str(log))})
+    yield dg.AssetCheckResult(check_name="serves_this_export", passed=live == local,
+                              metadata={"local": local, "live": str(live)})
+
+
+# A refresh: the current season's new matches, their xG, and a checked export.
+# Deploying is its own job, so a person (or --deploy) decides when the site changes.
+refresh_job = dg.define_asset_job(
+    "refresh", selection=dg.AssetSelection.assets(whoscored_events, understat_xg, site_data),
+    partitions_def=SEASONS,
+    description="New matches for one season, their xG, and a site export checked against Python.")
+deploy_job = dg.define_asset_job(
+    "deploy", selection=dg.AssetSelection.assets(live_site),
+    description="Upload the checked export to playslike.vercel.app.")
