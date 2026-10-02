@@ -18,3 +18,5 @@ duckdb>=1.1
 # learned embeddings: training and experiment tracking
 torch>=2.9
 mlflow>=3.0
+# the football reference panel (scout/football_panel.yaml)
+pyyaml>=6.0

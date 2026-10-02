@@ -203,6 +203,7 @@ npm install --prefix web && npm run dev --prefix web   # site on :5173
 # the pipeline (Dagster): new matches -> xG -> export, each step checked
 python scripts/refresh.py                          # the current season; --deploy to publish
 scripts/pipeline_ui.sh                             # UI on :3000: asset graph, runs, checks
+python scripts/football_panel.py                   # the lists against a person's football judgement
 
 # deploy to Vercel: build locally, where the data is, and upload the build
 cd web && vercel build --prod && vercel deploy --prebuilt --prod

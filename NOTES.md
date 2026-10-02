@@ -51,6 +51,8 @@ scout/windows.py           spells (10 matches, one club-season) for learned embe
 scout/embedding.py         the embedding models (contrastive, adversarial, engine-shaped linear)
 scout/retrieval.py         the transfer test as a benchmark for any vectors over spells
 scripts/train_embeddings.py  player-disjoint CV, a locked test set, MLflow (mlruns/)
+scout/football_panel.yaml  a person's football judgement: who should be near the top of whose list
+scout/panel.py             scores an engine against it (scripts/football_panel.py prints it)
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
 ```
@@ -223,7 +225,8 @@ whoscored_events [season] -> understat_xg [season] -> site_data -> live_site
   present, Understat covers 95%+ of minutes (the index's own floor), the
   browser engine matches Python on every answer. Warnings only: the
   current season's latest kickoff within 10 days (an international break is
-  two weeks), the live site serving the export just deployed.
+  two weeks), the football panel (see below) keeping `warn_below` of its
+  expectations, the live site serving the export just deployed.
 - Retries: the ingest once after 5 min (it resumes from its cache), Understat
   twice after 2 min.
 - Jobs: `refresh` (one season: events, xG, checked export) and `deploy`
@@ -372,6 +375,43 @@ of 80-426; by chance under 1%, median rank half the pool)?
   movers, paid for by stayers, and a feature change moves every list on
   the site. This test is the yardstick for any change aimed at measuring
   the player rather than his team.
+
+## Football reference panel (2 Oct 2026)
+
+The football eye test, written down. `scout/football_panel.yaml` holds, for
+ten players, who should be near the top of their lists and within what rank
+-- by a person's football judgement, never taken from the engine, so it can
+tell the engine it's wrong. Vraj's calls are quoted in the file (Saka in
+Olise's top 25, Lewandowski in Kane's top 20 for his goal threat, Gabriel
+and Saliba in van Dijk's top 15, Tchouaméni and Caicedo in Rice's top 20,
+Porro closest to Trent, Gyökeres in Haaland's top 50 at most); the rest were
+drafted and left. `python scripts/football_panel.py` scores today's engine
+(any window via --last-n); the pipeline runs it after every export as a
+warning. Use it with the side-by-side eye test whenever lists would move,
+not as a target to tune to -- 30 judgements are easy to overfit.
+
+Today's engine meets 21 of 30 (warn below 19). The misses come in two kinds:
+
+- Noise and form: Saka is an elite creator over seasons (0.22-0.28 xA/90,
+  1.8 key passes) but 0.01 and 0.81 in 443 minutes of 2026/27, so his
+  15-match window doesn't look like Olise; Gabriel's open-play aerials
+  dipped (48% this season, 55-63% before -- his headers from corners are set
+  pieces, outside style). A longer window fixes those (38 matches: Saka #16,
+  Gabriel #7, Zubimendi #9, Gyökeres #49) but breaks others (Barella, Fabián
+  Ruiz, Wirtz, Álvarez, Rüdiger; Davies no longer profiled): 25 matches meet
+  16 of 30, 38 matches 17. The 15-match window stays the best overall.
+- What defines a player: Porro, Lewandowski, Caicedo and Saliba miss at
+  every window. Trent and Porro share the defining trait -- pass length,
+  long-ball share and through balls at the 93rd-100th percentiles -- but
+  Trent tackles at the 7th and Porro the 85th, and defending weighs as much
+  as passing. Kane is an elite creator as well as a scorer (98-100th for
+  chances and final-third passes), so creation outweighs the goal threat he
+  shares with Lewandowski. Rice is aerial and expansive, Caicedo compact
+  (similarity -0.24). Arsenal's centre-backs carry and lose the ball far
+  more than Liverpool's (Saliba dispossessed 86th, van Dijk 9th) -- team
+  style. A scout asking for "another Trent" means the passing: weighting a
+  player's defining traits more is the next engine idea, judged by this
+  panel, the side-by-side eye test and the transfer test together.
 
 ## Learned embeddings (2 Oct 2026)
 

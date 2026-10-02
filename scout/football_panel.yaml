@@ -1,0 +1,70 @@
+# The football reference panel: who should be near the top of these players'
+# lists, by football judgement -- written by hand, never taken from the engine,
+# so it can tell the engine it's wrong. Edit freely.
+#
+#   players:
+#     <player>:
+#       <who should be close>: <within this rank of his list>
+#
+# Names as the index spells them (accents don't matter). Keep to his role:
+# the engine compares within a role, so a DM can't appear in a full-back's list.
+# scripts/football_panel.py scores any engine against this; the weekly pipeline
+# warns when fewer than `warn_below` expectations are met. A warning, not a
+# stop: lists move with form week to week, and the call is a person's.
+#
+# Set 2 Oct 2026. Vraj's calls are quoted; the rest were drafted and left as is.
+
+warn_below: 19          # today's engine meets 21 of 30
+
+players:
+  Michael Olise:
+    Lamine Yamal: 10
+    Khvicha Kvaratskhelia: 10
+    Bukayo Saka: 25            # Vraj: "can easily come in top 50 or 25"
+    Mohamed Salah: 25
+
+  Harry Kane:
+    Antoine Griezmann: 10
+    Julián Alvarez: 10
+    Robert Lewandowski: 20     # Vraj: "easy top 20 with great goalscoring threat"
+    Lautaro Martínez: 20
+
+  Virgil van Dijk:
+    Antonio Rüdiger: 10
+    Gabriel Magalhães: 15      # Vraj: "should easily have gabriel saliba in his top 10 or 15"
+    William Saliba: 15
+    Marquinhos: 20
+
+  Declan Rice:
+    Joshua Kimmich: 10
+    Aurélien Tchouaméni: 20    # Vraj: "can have tchouameni and caicedo in top 20"
+    Moisés Caicedo: 20
+
+  Trent Alexander-Arnold:
+    Pedro Porro: 10            # Vraj: "porro being more similar actually"
+    Federico Dimarco: 15
+
+  Erling Haaland:
+    # Vraj: "the most goal scoring threat guy" -- Vlahovic a good scorer but
+    # not very near, Guirassy hit or miss, so neither is held to a rank.
+    Viktor Gyökeres: 50        # Vraj: "no chance but yh cud be top 50 maybe"
+
+  Alphonso Davies:
+    Alejandro Balde: 10
+    Nuno Mendes: 10
+    Alejandro Grimaldo: 10
+
+  Pedri:
+    Frenkie de Jong: 10
+    Nicolò Barella: 10
+    Fabián Ruiz: 10
+
+  Bruno Fernandes:
+    Kevin De Bruyne: 10
+    Martin Ødegaard: 10
+    Florian Wirtz: 20
+
+  Rodri:
+    Angelo Stiller: 10
+    Frenkie de Jong: 10
+    Martín Zubimendi: 20
