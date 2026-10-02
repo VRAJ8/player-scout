@@ -15,3 +15,6 @@ psutil>=5.9
 dagster>=1.13
 dagster-webserver>=1.13
 duckdb>=1.1
+# learned embeddings: training and experiment tracking
+torch>=2.9
+mlflow>=3.0
