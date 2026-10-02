@@ -17,6 +17,8 @@ jobs:
           cache-dependency-path: requirements-test.txt
       # The tests build their own synthetic data -- the real data isn't in git,
       # and the scrapers (soccerdata, seleniumbase) aren't needed.
+      # CPU-only PyTorch for tests/test_embedding.py: the default wheel carries CUDA (~2 GB)
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-test.txt
       - run: pytest -q
 

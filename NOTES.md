@@ -47,6 +47,10 @@ scout/travel.py            does style travel? movers vs stayers, season to seaso
 scout/seasons.py           each completed season's profile, for the player pages' season by season
 scripts/scout.py           CLI
 pipeline/                  Dagster: the steps above as assets, with quality checks; scripts/refresh.py runs it
+scout/windows.py           spells (10 matches, one club-season) for learned embeddings
+scout/embedding.py         the embedding models (contrastive, adversarial, engine-shaped linear)
+scout/retrieval.py         the transfer test as a benchmark for any vectors over spells
+scripts/train_embeddings.py  player-disjoint CV, a locked test set, MLflow (mlruns/)
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
 ```
@@ -369,6 +373,74 @@ of 80-426; by chance under 1%, median rank half the pool)?
   the site. This test is the yardstick for any change aimed at measuring
   the player rather than his team.
 
+## Learned embeddings (2 Oct 2026)
+
+Can a learned vector measure the player better than the hand-built one --
+and drop the team? `scripts/train_embeddings.py`, runs logged to MLflow
+(`mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db`).
+
+- Data (`scout/windows.py`): 11,287 spells -- 10 consecutive matches of one
+  player at one club in one season (a tail of 6+ is a spell too), 450+
+  minutes and 4+ starts -- of 2,690 players, 2023/24 to 2026/27; 602 are
+  seen at two or more clubs. A spell's 36 features are centred percentiles
+  within its season and role: the engine's input before its trait weights.
+- Benchmark (`scout/retrieval.py`): a season profile is the mean of a
+  player's unit spell vectors in his main role; for players at one club in
+  each of two consecutive seasons, in the same role, the later profile is
+  ranked among all earlier profiles in the role. Players who changed club
+  inside a season are left out -- they were counted as movers until a test
+  caught that pandas stores the missing club as NaN, not None; every number
+  here is after the fix.
+- Protocol: 20% of players locked away (seed 2026) and scored once; every
+  design decision by player-disjoint 5-fold CV on the other 80% (splitting
+  spells at random would let a model memorise a player from his other
+  spells); paired bootstrap against the engine on the same pairs; a club
+  probe (logistic regression guessing a spell's club, trained and tested on
+  different players; chance ~1%).
+
+Dev CV, recall@10 (280 movers, 1,049 stayers; engine 45.0% and 71.0%):
+
+| model | movers | stayers | club probe |
+|---|---|---|---|
+| MLP, contrastive (SupCon) | -4.6 [-10.0, +0.7] | -4.7 [-7.3, -1.9] | 2.6% |
+| MLP + club adversary (gradient reversal, lambda 1) | -2.9 | -5.1 | 2.1% |
+| MLP + team style as input | 17.1% vs 45.0% | 95.1% vs 71.0% | 45% |
+| MLP, cross-club positives, movers half of each batch | +0.7 | -3.6 | 2.4% |
+| linear, learned weights (72 params, starts as the engine) | +1.8 [-1.4, +5.0] | +3.0 [+1.1, +4.8] | 2.7% |
+| **linear + cross-club positives + movers** | **+3.6 [+0.7, +6.8]** | **+3.3 [+1.6, +5.1]** | 2.8% |
+| linear + capped team adjustment | +2.1 [-1.4, +5.7] | +3.4 [+1.6, +5.1] | 2.5% |
+
+- The MLP (~20k parameters, ~1,700 training players) never beats the
+  engine: equal-weighted within-role percentiles are a strong prior, and it
+  has too little data to rediscover them. The adversary has little to fight
+  -- a club is barely recognisable from one spell (probe 2-3%); what moves a
+  player's numbers is his team's style, not its badge.
+- Team style as an input is a shortcut: for a stayer it is the same every
+  season, so "same team style" became "same player" -- stayers 95%, movers
+  17%, club probe 45%. Shortcut learning, caught because movers and stayers
+  are scored apart.
+- What works is small and anchored: z = unit((x - a * ctx) * w), w starting
+  at the engine's weights, a capped to (0, 1) so it can only subtract team
+  style. At initialisation it is the engine. Chosen before the locked test:
+  without the team adjustment (no gain within noise, one less input to
+  compute). Stable across seeds: movers +3.6 / +2.9 / +2.5, stayers +3.3 /
+  +3.3 / +3.5.
+- What it learned is reliability, not team removal: passing volume x1.48,
+  defending x1.26, aerial and discipline x1.14; cut hardest are final-third
+  touch share x0.13 (the three thirds sum to one -- redundant), npxG/90
+  x0.15, progressive passes x0.20, big chances x0.25, xA x0.29 -- the
+  features that swing most from one 10-match spell to the next. Movers and
+  stayers gain alike; the ~25-point gap between them stays.
+- Locked test (80 movers, 246 stayers): top-5 movers +7.5 [+1.3, +13.8],
+  stayers +6.9 [+2.4, +11.4]; top-1 +5.0 and +3.3 (intervals cross 0); but
+  top-10, the metric fixed in advance, -1.3 [-7.5, +5.0] and +2.4 [-1.2,
+  +6.5]. The test is underpowered at 80 movers (the dev effect sits inside
+  its interval) and confirms the gain only near the top of the list.
+- Not shipped: it would change every list on the site; needs an eye test,
+  then a pipeline step with a quality gate (a retrained model that scores
+  below the current one can't ship). More movers would settle top-10:
+  2022/23 adds a transition.
+
 ## Known rough edges / next steps
 
 1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
@@ -416,7 +488,10 @@ of 80-426; by chance under 1%, median rank half the pool)?
 
 Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
 6. Orchestrated pipeline: done 1 Oct 2026 (see "Orchestration").
-7. Learned, team-invariant player embeddings -- the flagship. The transfer
+7. Learned, team-invariant player embeddings -- the flagship. First round
+   done 2 Oct 2026 (see "Learned embeddings"): a 72-parameter learned
+   reweighting beats the engine in CV and on locked players' top 5, not yet
+   on top 10; not shipped. Original plan: The transfer
    test says movers find their old self in their top 10 38% of the time,
    stayers 57%: part of the vector is the team. Train an encoder where the
    same player in different windows is close (contrastive) and an

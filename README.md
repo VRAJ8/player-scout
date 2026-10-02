@@ -262,8 +262,11 @@ not affiliated with either site.
 
 ## Next
 
-- Learned, team-invariant player embeddings, trained against the transfer
-  test: movers should find themselves as often as stayers.
+- Learned player embeddings, trained against the transfer test. First round:
+  a 72-parameter learned reweighting of the engine finds a player's old self
+  in his top 5 about 7 points more often on held-out players; not yet in the
+  top 10, so not shipped. A neural network from scratch did worse -- and,
+  given team style as an input, learned the team as a shortcut.
 - Scouting reports written by an LLM from each player's profile, with every
   number checked against the data.
 - Action values (xT, VAEP) from the raw events, beside style.
