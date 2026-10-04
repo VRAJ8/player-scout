@@ -5288,6 +5288,115 @@ false,
 "as": [
 "CB",
 "CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1010,
+1011,
+1003,
+1005,
+1006
+],
+"notes": [],
+"player_id": 1000,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.580518,
+0.27151,
+0.132476,
+-0.116286,
+-0.158161
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1011,
+1010,
+1006,
+1042,
+1002
+],
+"notes": [],
+"player_id": 1000,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.482659,
+0.404606,
+0.309715,
+0.198684,
+-0.078202
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.30 -> 0.24+)"
+],
+"ids": [
+1010,
+1003,
+1002,
+1009,
+1005
+],
+"notes": [
+"his npxG+xA per 90 is below the CB median (0.72), so matching it is a low bar."
+],
+"player_id": 1000,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+4,
+6,
+7
+],
+"similarity": [
+0.333897,
+0.331913,
+0.032573,
+-0.024179,
+-0.076921
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -5524,6 +5633,113 @@ false,
 "as": [
 "CB",
 "CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1011,
+1005,
+1009,
+1003,
+1041
+],
+"notes": [],
+"player_id": 1001,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.339961,
+0.296937,
+0.279655,
+0.211679,
+0.177054
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1005,
+1004,
+1009,
+1007,
+1041
+],
+"notes": [],
+"player_id": 1001,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.479858,
+0.415192,
+0.259733,
+0.200205,
+0.17151
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.74 -> 0.59+)"
+],
+"ids": [
+1010,
+1011,
+1004,
+1003,
+1008
+],
+"notes": [],
+"player_id": 1001,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+5,
+6,
+8,
+9
+],
+"similarity": [
+0.333558,
+0.080207,
+0.027222,
+-0.094694,
+-0.117933
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -5736,6 +5952,115 @@ false,
 0.072812,
 -0.000575,
 -0.162464
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1007,
+1042,
+1006,
+1009,
+1008
+],
+"notes": [],
+"player_id": 1002,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.497499,
+0.372545,
+0.162528,
+0.151687,
+0.074688
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1008,
+1010,
+1006,
+1042,
+1009
+],
+"notes": [],
+"player_id": 1002,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.367293,
+0.32649,
+0.249981,
+0.243542,
+-0.03105
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.37 -> 0.30+)"
+],
+"ids": [
+1003,
+1009,
+1000,
+1010,
+1041
+],
+"notes": [
+"his npxG+xA per 90 is below the CB median (0.72), so matching it is a low bar."
+],
+"player_id": 1002,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+6
+],
+"similarity": [
+0.385779,
+0.22085,
+0.032573,
+0.001136,
+-0.088393
 ]
 },
 {
@@ -5974,6 +6299,113 @@ false,
 "as": [
 "CB",
 "CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1005,
+1001,
+1000,
+1010,
+1011
+],
+"notes": [],
+"player_id": 1003,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.238501,
+0.211679,
+0.132476,
+0.123187,
+0.093336
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1007,
+1005,
+1001,
+1041,
+1004
+],
+"notes": [],
+"player_id": 1003,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.465906,
+0.368748,
+0.05386,
+-0.001432,
+-0.055502
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.90 -> 0.72+)"
+],
+"ids": [
+1010,
+1009,
+1001,
+1011,
+1004
+],
+"notes": [],
+"player_id": 1003,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+3,
+5,
+7,
+12,
+13
+],
+"similarity": [
+0.330008,
+-0.044703,
+-0.094694,
+-0.408274,
+-0.418932
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -6178,6 +6610,113 @@ false,
 "similarity": [
 0.032782,
 -0.141104
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1011,
+1009,
+1007,
+1042,
+1001
+],
+"notes": [],
+"player_id": 1004,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.129451,
+0.099895,
+0.046701,
+0.027597,
+0.027361
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1001,
+1011,
+1005,
+1041,
+1007
+],
+"notes": [],
+"player_id": 1004,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.415192,
+0.300443,
+0.287252,
+0.181367,
+0.075559
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.74 -> 0.59+)"
+],
+"ids": [
+1011,
+1001,
+1010,
+1008,
+1009
+],
+"notes": [],
+"player_id": 1004,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+4,
+5,
+7,
+8
+],
+"similarity": [
+0.404677,
+0.027222,
+-0.036725,
+-0.067395,
+-0.130386
 ]
 },
 {
@@ -6396,6 +6935,115 @@ false,
 0.085204,
 -0.062231,
 -0.102189
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1008,
+1001,
+1003,
+1011,
+1004
+],
+"notes": [],
+"player_id": 1005,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.313062,
+0.296937,
+0.238501,
+0.200346,
+-0.011085
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1001,
+1003,
+1004,
+1007,
+1008
+],
+"notes": [],
+"player_id": 1005,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.479858,
+0.368748,
+0.287252,
+0.282416,
+0.026983
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.48 -> 0.38+)"
+],
+"ids": [
+1008,
+1009,
+1011,
+1004,
+1041
+],
+"notes": [
+"his npxG+xA per 90 is below the CB median (0.72), so matching it is a low bar."
+],
+"player_id": 1005,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+3,
+4,
+5,
+6
+],
+"similarity": [
+0.337447,
+0.040313,
+0.01544,
+-0.037654,
+-0.047099
 ]
 },
 {
@@ -6646,6 +7294,115 @@ false,
 "as": [
 "CB",
 "CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1042,
+1041,
+1002,
+1009,
+1007
+],
+"notes": [],
+"player_id": 1006,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.512499,
+0.238404,
+0.162528,
+-0.007074,
+-0.029813
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1042,
+1000,
+1002,
+1008,
+1010
+],
+"notes": [],
+"player_id": 1006,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.407428,
+0.309715,
+0.249981,
+0.225692,
+0.07891
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.24 -> 0.19+)"
+],
+"ids": [
+1001,
+1042,
+1011,
+1010,
+1000
+],
+"notes": [
+"his npxG+xA per 90 is below the CB median (0.72), so matching it is a low bar."
+],
+"player_id": 1006,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+6
+],
+"similarity": [
+0.283388,
+0.142066,
+0.071802,
+0.053281,
+-0.008587
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -6834,6 +7591,89 @@ false,
 "query": {
 "level": 80,
 "set_pieces": 70
+},
+"rank": [],
+"similarity": []
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1002,
+1042,
+1009,
+1008,
+1004
+],
+"notes": [],
+"player_id": 1007,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.497499,
+0.422036,
+0.352623,
+0.311252,
+0.046701
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1003,
+1005,
+1001,
+1041,
+1009
+],
+"notes": [],
+"player_id": 1007,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.465906,
+0.282416,
+0.200205,
+0.182615,
+0.163746
+]
+},
+{
+"as": [],
+"empty_reason": "None of his 30 closest pass. 0 reach the level bar; the best produces 1.01.",
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (nan -> nan+)"
+],
+"ids": [],
+"notes": [],
+"player_id": 1007,
+"query": {
+"focus": "defending",
+"level": 80
 },
 "rank": [],
 "similarity": []
@@ -7035,6 +7875,113 @@ false,
 ],
 "similarity": [
 -0.284158
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1005,
+1007,
+1041,
+1042,
+1002
+],
+"notes": [],
+"player_id": 1008,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.313062,
+0.311252,
+0.112198,
+0.090384,
+0.074688
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1002,
+1006,
+1042,
+1005,
+1001
+],
+"notes": [],
+"player_id": 1008,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.367293,
+0.225692,
+0.209987,
+0.026983,
+-0.012056
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.72 -> 0.58+)"
+],
+"ids": [
+1009,
+1004,
+1011,
+1001,
+1003
+],
+"notes": [],
+"player_id": 1008,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+4,
+6,
+7,
+10,
+11
+],
+"similarity": [
+0.162061,
+-0.067395,
+-0.105435,
+-0.117933,
+-0.24036
 ]
 },
 {
@@ -7244,6 +8191,113 @@ false,
 "as": [
 "CB",
 "CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1007,
+1001,
+1042,
+1002,
+1004
+],
+"notes": [],
+"player_id": 1009,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.352623,
+0.279655,
+0.27353,
+0.151687,
+0.099895
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1042,
+1001,
+1007,
+1004,
+1002
+],
+"notes": [],
+"player_id": 1009,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.398151,
+0.259733,
+0.163746,
+-0.013863,
+-0.03105
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.88 -> 0.70+)"
+],
+"ids": [
+1008,
+1003,
+1004,
+1001,
+1011
+],
+"notes": [],
+"player_id": 1009,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+4,
+7,
+8,
+9,
+10
+],
+"similarity": [
+0.162061,
+-0.044703,
+-0.130386,
+-0.220108,
+-0.273045
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -7442,6 +8496,113 @@ false,
 {
 "as": [
 "CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1000,
+1011,
+1003,
+1005,
+1004
+],
+"notes": [],
+"player_id": 1010,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.580518,
+0.303681,
+0.123187,
+-0.071888,
+-0.092988
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1000,
+1011,
+1002,
+1042,
+1006
+],
+"notes": [],
+"player_id": 1010,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.404606,
+0.338078,
+0.32649,
+0.237062,
+0.07891
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.80 -> 0.64+)"
+],
+"ids": [
+1001,
+1003,
+1011,
+1004,
+1009
+],
+"notes": [],
+"player_id": 1010,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+2,
+3,
+5,
+8,
+11
+],
+"similarity": [
+0.333558,
+0.330008,
+0.06788,
+-0.036725,
+-0.455975
+]
+},
+{
+"as": [
+"CB",
 "CB"
 ],
 "empty_reason": null,
@@ -7617,6 +8778,101 @@ false,
 },
 "rank": [],
 "similarity": []
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1001,
+1010,
+1000,
+1005,
+1004
+],
+"notes": [],
+"player_id": 1011,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.339961,
+0.303681,
+0.27151,
+0.200346,
+0.129451
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1000,
+1010,
+1004,
+1041,
+1006
+],
+"notes": [],
+"player_id": 1011,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.482659,
+0.338078,
+0.300443,
+0.246568,
+0.020809
+]
+},
+{
+"as": [
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (1.01 -> 0.81+)"
+],
+"ids": [
+1009,
+1003
+],
+"notes": [],
+"player_id": 1011,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+10,
+13
+],
+"similarity": [
+-0.273045,
+-0.408274
+]
 },
 {
 "as": [
@@ -7823,6 +9079,109 @@ false,
 {
 "as": [
 "DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1013,
+1038,
+1016,
+1020,
+1021
+],
+"notes": [],
+"player_id": 1012,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.431203,
+0.38112,
+0.361,
+0.280653,
+0.195086
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1017,
+1021,
+1041,
+1014
+],
+"notes": [],
+"player_id": 1012,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.583558,
+0.348008,
+0.311756,
+0.281833,
+0.214198
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.79 -> 0.63+)"
+],
+"ids": [
+1039,
+1022,
+1017,
+1013
+],
+"notes": [],
+"player_id": 1012,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+4,
+5,
+6,
+7
+],
+"similarity": [
+0.113889,
+0.089463,
+0.0729,
+0.025362
+]
+},
+{
+"as": [
+"DM",
 "DM"
 ],
 "empty_reason": null,
@@ -8016,6 +9375,109 @@ false,
 ],
 "similarity": [
 -0.167216
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1016,
+1040,
+1020,
+1012,
+1014
+],
+"notes": [],
+"player_id": 1013,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.564545,
+0.465384,
+0.440243,
+0.431203,
+0.15956
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1016,
+1040,
+1023,
+1037,
+1020
+],
+"notes": [],
+"player_id": 1013,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.430974,
+0.328439,
+0.300129,
+0.246962,
+0.128559
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.75 -> 0.60+)"
+],
+"ids": [
+1012,
+1017,
+1039,
+1022
+],
+"notes": [],
+"player_id": 1013,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+5,
+6,
+12,
+17
+],
+"similarity": [
+0.025362,
+-0.015796,
+-0.085596,
+-0.371339
 ]
 },
 {
@@ -8219,6 +9681,113 @@ false,
 "similarity": [
 0.064261,
 -0.050461
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1037,
+1039,
+1022,
+1042,
+1041
+],
+"notes": [],
+"player_id": 1014,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.609238,
+0.458294,
+0.386026,
+0.372369,
+0.34836
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1036,
+1012,
+1040,
+1021,
+1016
+],
+"notes": [],
+"player_id": 1014,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.402041,
+0.214198,
+0.210235,
+0.175071,
+0.147469
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.54 -> 0.43+)"
+],
+"ids": [
+1039,
+1022,
+1038,
+1012,
+1017
+],
+"notes": [],
+"player_id": 1014,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+4,
+6,
+7,
+8,
+10
+],
+"similarity": [
+0.120368,
+0.04649,
+0.021315,
+0.017338,
+-0.050435
 ]
 },
 {
@@ -8441,6 +10010,113 @@ false,
 0.115914,
 -0.065276,
 -0.07408
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1018,
+1040,
+1023,
+1041,
+1019
+],
+"notes": [],
+"player_id": 1015,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.295923,
+0.240402,
+0.20544,
+0.117289,
+0.103799
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1017,
+1018,
+1041,
+1019
+],
+"notes": [],
+"player_id": 1015,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.375987,
+0.349547,
+0.197779,
+0.183966,
+0.158019
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.50 -> 0.40+)"
+],
+"ids": [
+1036,
+1022,
+1041,
+1018,
+1039
+],
+"notes": [],
+"player_id": 1015,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+5,
+7,
+8
+],
+"similarity": [
+0.381043,
+0.321398,
+0.261823,
+0.239554,
+0.113672
 ]
 },
 {
@@ -8684,6 +10360,115 @@ false,
 {
 "as": [
 "DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1013,
+1012,
+1020,
+1038,
+1021
+],
+"notes": [],
+"player_id": 1016,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.564545,
+0.361,
+0.263092,
+0.248588,
+0.225206
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1013,
+1023,
+1021,
+1040,
+1014
+],
+"notes": [],
+"player_id": 1016,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.430974,
+0.339294,
+0.269725,
+0.191828,
+0.147469
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.22 -> 0.18+)"
+],
+"ids": [
+1013,
+1019,
+1017,
+1021,
+1041
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1016,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.363883,
+0.323035,
+0.302123,
+0.113861,
+0.106855
+]
+},
+{
+"as": [
+"DM",
 "DM"
 ],
 "empty_reason": null,
@@ -8889,6 +10674,105 @@ false,
 },
 "rank": [],
 "similarity": []
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1019,
+1036,
+1038,
+1023,
+1042
+],
+"notes": [],
+"player_id": 1017,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.327009,
+0.275187,
+0.269719,
+0.142573,
+0.111177
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1019,
+1015,
+1012,
+1039
+],
+"notes": [],
+"player_id": 1017,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.62294,
+0.496442,
+0.349547,
+0.348008,
+0.128272
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.87 -> 0.70+)"
+],
+"ids": [
+1039,
+1012,
+1013
+],
+"notes": [],
+"player_id": 1017,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+3,
+6,
+9
+],
+"similarity": [
+0.215056,
+0.0729,
+-0.015796
+]
 },
 {
 "as": [
@@ -9106,6 +10990,115 @@ false,
 0.108336,
 0.053169,
 -0.009039
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1015,
+1039,
+1040,
+1019,
+1021
+],
+"notes": [],
+"player_id": 1018,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.295923,
+0.15946,
+0.127853,
+0.04108,
+0.03634
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1042,
+1022,
+1039,
+1037,
+1015
+],
+"notes": [],
+"player_id": 1018,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.560206,
+0.311384,
+0.300611,
+0.266403,
+0.197779
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.43 -> 0.34+)"
+],
+"ids": [
+1041,
+1015,
+1022,
+1014,
+1039
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1018,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+3,
+4,
+6,
+7
+],
+"similarity": [
+0.502933,
+0.239554,
+0.222325,
+0.128052,
+0.104317
 ]
 },
 {
@@ -9347,6 +11340,115 @@ false,
 -0.079244,
 -0.154783,
 -0.306486
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1037,
+1017,
+1042,
+1023,
+1039
+],
+"notes": [],
+"player_id": 1019,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.369116,
+0.327009,
+0.32582,
+0.231101,
+0.127846
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1017,
+1039,
+1038,
+1015,
+1022
+],
+"notes": [],
+"player_id": 1019,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.496442,
+0.416042,
+0.348371,
+0.158019,
+0.148572
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.25 -> 0.20+)"
+],
+"ids": [
+1037,
+1017,
+1013,
+1016,
+1038
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1019,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+6
+],
+"similarity": [
+0.443366,
+0.374597,
+0.338609,
+0.323035,
+-0.009951
 ]
 },
 {
@@ -9596,6 +11698,115 @@ false,
 {
 "as": [
 "DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1013,
+1021,
+1012,
+1016,
+1040
+],
+"notes": [],
+"player_id": 1020,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.440243,
+0.346989,
+0.280653,
+0.263092,
+0.256229
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1023,
+1042,
+1013,
+1022,
+1018
+],
+"notes": [],
+"player_id": 1020,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.412421,
+0.262299,
+0.128559,
+0.101464,
+0.074036
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.34 -> 0.27+)"
+],
+"ids": [
+1022,
+1015,
+1040,
+1018,
+1042
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1020,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+2,
+3,
+4,
+5,
+6
+],
+"similarity": [
+0.328448,
+0.240544,
+0.216964,
+0.195066,
+0.161124
+]
+},
+{
+"as": [
+"DM",
 "DM"
 ],
 "empty_reason": null,
@@ -9832,6 +12043,115 @@ false,
 {
 "as": [
 "DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1038,
+1020,
+1016,
+1012,
+1036
+],
+"notes": [],
+"player_id": 1021,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.455739,
+0.346989,
+0.225206,
+0.195086,
+0.185347
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1012,
+1036,
+1016,
+1014,
+1038
+],
+"notes": [],
+"player_id": 1021,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.311756,
+0.29755,
+0.269725,
+0.175071,
+0.105228
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.40 -> 0.32+)"
+],
+"ids": [
+1038,
+1012,
+1017,
+1018,
+1014
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1021,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+4,
+5,
+6
+],
+"similarity": [
+0.464485,
+0.330672,
+0.108368,
+0.093335,
+0.082677
+]
+},
+{
+"as": [
+"DM",
 "DM"
 ],
 "empty_reason": null,
@@ -10037,6 +12357,109 @@ false,
 },
 "rank": [],
 "similarity": []
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1042,
+1037,
+1014,
+1041,
+1039
+],
+"notes": [],
+"player_id": 1022,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.486505,
+0.475845,
+0.386026,
+0.259489,
+0.215296
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1039,
+1037,
+1018,
+1042,
+1019
+],
+"notes": [],
+"player_id": 1022,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.416725,
+0.337546,
+0.311384,
+0.287548,
+0.148572
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.69 -> 0.55+)"
+],
+"ids": [
+1039,
+1012,
+1017,
+1013
+],
+"notes": [],
+"player_id": 1022,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+7,
+15,
+16
+],
+"similarity": [
+0.37566,
+0.089463,
+-0.259491,
+-0.371339
+]
 },
 {
 "as": [
@@ -10250,6 +12673,115 @@ false,
 -0.258481,
 -0.345515,
 -0.412399
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1019,
+1015,
+1017,
+1036,
+1021
+],
+"notes": [],
+"player_id": 1023,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.231101,
+0.20544,
+0.142573,
+0.135807,
+0.112945
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1020,
+1016,
+1013,
+1037,
+1042
+],
+"notes": [],
+"player_id": 1023,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.412421,
+0.339294,
+0.300129,
+0.153998,
+0.105151
+]
+},
+{
+"as": [
+"DM",
+"DM",
+"DM",
+"DM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.13 -> 0.10+)"
+],
+"ids": [
+1020,
+1015,
+1013,
+1019,
+1042
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1023,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.370601,
+0.269857,
+0.111285,
+0.086034,
+0.073961
 ]
 },
 {
@@ -10473,6 +13005,115 @@ false,
 },
 {
 "as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1040,
+1035,
+1025,
+1036,
+1037
+],
+"notes": [],
+"player_id": 1024,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.51398,
+0.356157,
+0.270913,
+0.234033,
+0.044021
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1040,
+1035,
+1036,
+1028,
+1029
+],
+"notes": [],
+"player_id": 1024,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.444077,
+0.308285,
+0.169889,
+0.129027,
+0.092799
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.52 -> 0.42+)"
+],
+"ids": [
+1025,
+1028,
+1036,
+1035,
+1039
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1024,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+3,
+4,
+5,
+6,
+7
+],
+"similarity": [
+0.21767,
+0.090366,
+0.075146,
+0.058599,
+0.04829
+]
+},
+{
+"as": [
 "CM"
 ],
 "empty_reason": null,
@@ -10660,6 +13301,113 @@ false,
 {
 "as": [
 "CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1024,
+1035,
+1038,
+1036,
+1029
+],
+"notes": [],
+"player_id": 1025,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.270913,
+0.210018,
+0.175597,
+0.150342,
+0.104539
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1034,
+1032,
+1028,
+1038,
+1036
+],
+"notes": [],
+"player_id": 1025,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.249744,
+0.212949,
+0.172078,
+0.155089,
+0.153588
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.77 -> 0.62+)"
+],
+"ids": [
+1026,
+1032,
+1030,
+1031,
+1039
+],
+"notes": [],
+"player_id": 1025,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+5,
+10,
+11,
+12,
+13
+],
+"similarity": [
+0.145221,
+-0.080656,
+-0.120439,
+-0.150776,
+-0.169488
+]
+},
+{
+"as": [
+"CM",
 "CM"
 ],
 "empty_reason": null,
@@ -10840,6 +13588,113 @@ false,
 ],
 "similarity": [
 0.053782
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1033,
+1032,
+1039,
+1029,
+1034
+],
+"notes": [],
+"player_id": 1026,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.335689,
+0.310262,
+0.209162,
+0.170872,
+0.097561
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1037,
+1035,
+1028,
+1029,
+1040
+],
+"notes": [],
+"player_id": 1026,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.41316,
+0.323477,
+0.278221,
+0.277392,
+0.101087
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.78 -> 0.62+)"
+],
+"ids": [
+1039,
+1025,
+1032,
+1031,
+1030
+],
+"notes": [],
+"player_id": 1026,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+3,
+7,
+9,
+10,
+11
+],
+"similarity": [
+0.25677,
+0.145221,
+0.079405,
+0.052762,
+0.036869
 ]
 },
 {
@@ -11033,6 +13888,113 @@ false,
 {
 "as": [
 "CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1028,
+1031,
+1033,
+1038,
+1029
+],
+"notes": [],
+"player_id": 1027,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.313145,
+0.250917,
+0.243574,
+0.235137,
+0.212748
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1039,
+1038,
+1031,
+1040,
+1032
+],
+"notes": [],
+"player_id": 1027,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.261121,
+0.249279,
+0.233908,
+0.170507,
+0.01034
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.73 -> 0.58+)"
+],
+"ids": [
+1028,
+1032,
+1030,
+1039,
+1031
+],
+"notes": [],
+"player_id": 1027,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+4,
+6,
+9,
+10,
+14
+],
+"similarity": [
+0.079066,
+-0.105741,
+-0.153974,
+-0.158739,
+-0.218936
+]
+},
+{
+"as": [
+"CM",
 "CM"
 ],
 "empty_reason": null,
@@ -11216,6 +14178,113 @@ false,
 ],
 "similarity": [
 0.037423
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1036,
+1027,
+1031,
+1042,
+1035
+],
+"notes": [],
+"player_id": 1028,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.389895,
+0.313145,
+0.29597,
+0.275614,
+0.24086
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1034,
+1036,
+1026,
+1025,
+1042
+],
+"notes": [],
+"player_id": 1028,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.494924,
+0.400079,
+0.278221,
+0.172078,
+0.14363
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.59 -> 0.47+)"
+],
+"ids": [
+1039,
+1031,
+1035,
+1026,
+1024
+],
+"notes": [],
+"player_id": 1028,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+4,
+5,
+6
+],
+"similarity": [
+0.151462,
+0.148612,
+0.127416,
+0.124173,
+0.090366
 ]
 },
 {
@@ -11412,6 +14481,115 @@ false,
 "similarity": [
 0.037841,
 0.025104
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1033,
+1035,
+1038,
+1027,
+1026
+],
+"notes": [],
+"player_id": 1029,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.357804,
+0.330599,
+0.316894,
+0.212748,
+0.170872
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1037,
+1039,
+1040,
+1026,
+1042
+],
+"notes": [],
+"player_id": 1029,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.335729,
+0.329356,
+0.317298,
+0.277392,
+0.165651
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.29 -> 0.23+)"
+],
+"ids": [
+1024,
+1035,
+1026,
+1040,
+1027
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1029,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.423829,
+0.187931,
+0.181522,
+0.128958,
+0.096909
 ]
 },
 {
@@ -11631,6 +14809,113 @@ false,
 {
 "as": [
 "CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1037,
+1039,
+1042,
+1034,
+1032
+],
+"notes": [],
+"player_id": 1030,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.521754,
+0.422048,
+0.399452,
+0.305633,
+0.151574
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1033,
+1032,
+1039,
+1031
+],
+"notes": [],
+"player_id": 1030,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.385809,
+0.295052,
+0.215571,
+0.2104,
+0.142706
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.86 -> 0.69+)"
+],
+"ids": [
+1032,
+1039,
+1031,
+1026,
+1025
+],
+"notes": [],
+"player_id": 1030,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+5,
+7,
+8,
+9,
+10
+],
+"similarity": [
+0.262093,
+0.182672,
+0.140722,
+0.036869,
+-0.120439
+]
+},
+{
+"as": [
+"CM",
 "CM"
 ],
 "empty_reason": null,
@@ -11819,6 +15104,113 @@ false,
 {
 "as": [
 "CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1036,
+1038,
+1028,
+1027,
+1032
+],
+"notes": [],
+"player_id": 1031,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.426338,
+0.376833,
+0.29597,
+0.250917,
+0.149615
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1032,
+1027,
+1030,
+1034
+],
+"notes": [],
+"player_id": 1031,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.539452,
+0.482863,
+0.233908,
+0.142706,
+0.050201
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.82 -> 0.66+)"
+],
+"ids": [
+1039,
+1030,
+1026,
+1032,
+1025
+],
+"notes": [],
+"player_id": 1031,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+3,
+6,
+9,
+13,
+14
+],
+"similarity": [
+0.237003,
+0.140722,
+0.052762,
+-0.077209,
+-0.150776
+]
+},
+{
+"as": [
+"CM",
 "CM"
 ],
 "empty_reason": null,
@@ -12002,6 +15394,113 @@ false,
 ],
 "similarity": [
 -0.013305
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1034,
+1026,
+1039,
+1027,
+1033
+],
+"notes": [],
+"player_id": 1032,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.411098,
+0.310262,
+0.224428,
+0.194273,
+0.167976
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1031,
+1038,
+1034,
+1030,
+1025
+],
+"notes": [],
+"player_id": 1032,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.482863,
+0.407648,
+0.243375,
+0.215571,
+0.212949
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.69 -> 0.55+)"
+],
+"ids": [
+1030,
+1026,
+1039,
+1031,
+1025
+],
+"notes": [],
+"player_id": 1032,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+2,
+6,
+7,
+9,
+10
+],
+"similarity": [
+0.262093,
+0.079405,
+0.074926,
+-0.077209,
+-0.080656
 ]
 },
 {
@@ -12198,6 +15697,115 @@ false,
 "similarity": [
 0.148785,
 0.015431
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1029,
+1026,
+1038,
+1027,
+1032
+],
+"notes": [],
+"player_id": 1033,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.357804,
+0.335689,
+0.291069,
+0.243574,
+0.167976
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1038,
+1030,
+1032,
+1034,
+1042
+],
+"notes": [],
+"player_id": 1033,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.432913,
+0.295052,
+0.194327,
+0.123473,
+0.03705
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.54 -> 0.43+)"
+],
+"ids": [
+1026,
+1032,
+1036,
+1031,
+1042
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1033,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+5,
+6
+],
+"similarity": [
+0.308006,
+0.173128,
+0.086003,
+0.052661,
+0.049018
 ]
 },
 {
@@ -12413,6 +16021,115 @@ false,
 {
 "as": [
 "CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1032,
+1030,
+1037,
+1039,
+1031
+],
+"notes": [],
+"player_id": 1034,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.411098,
+0.305633,
+0.283867,
+0.237109,
+0.145069
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1028,
+1025,
+1032,
+1036,
+1033
+],
+"notes": [],
+"player_id": 1034,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.494924,
+0.249744,
+0.243375,
+0.230598,
+0.123473
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.53 -> 0.42+)"
+],
+"ids": [
+1042,
+1030,
+1032,
+1031,
+1027
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1034,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+4,
+5,
+7
+],
+"similarity": [
+0.379787,
+0.297472,
+0.090059,
+0.062613,
+0.03652
+]
+},
+{
+"as": [
+"CM",
 "CM"
 ],
 "empty_reason": null,
@@ -12618,6 +16335,115 @@ false,
 "similarity": [
 0.122187,
 -0.051602
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1036,
+1040,
+1024,
+1029,
+1028
+],
+"notes": [],
+"player_id": 1035,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.397916,
+0.356672,
+0.356157,
+0.330599,
+0.24086
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1040,
+1026,
+1024,
+1032,
+1028
+],
+"notes": [],
+"player_id": 1035,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.328422,
+0.323477,
+0.308285,
+0.099119,
+0.081807
+]
+},
+{
+"as": [
+"CM",
+"CM",
+"CM",
+"CM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.50 -> 0.40+)"
+],
+"ids": [
+1038,
+1031,
+1028,
+1025,
+1024
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1035,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+3,
+4,
+6,
+7
+],
+"similarity": [
+0.263253,
+0.180401,
+0.127416,
+0.069156,
+0.058599
 ]
 },
 {
@@ -12866,6 +16692,113 @@ false,
 0.09706,
 0.04737,
 -0.176666
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1017,
+1031,
+1038,
+1035,
+1021
+],
+"notes": [],
+"player_id": 1036,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.275187,
+0.426338,
+0.237757,
+0.397916,
+0.185347
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1014,
+1028,
+1021,
+1034,
+1015
+],
+"notes": [],
+"player_id": 1036,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.402041,
+0.400079,
+0.29755,
+0.230598,
+0.134929
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.47 -> 0.38+)"
+],
+"ids": [
+1015,
+1031,
+1022,
+1030,
+1039
+],
+"notes": [],
+"player_id": 1036,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.381043,
+0.286121,
+0.196595,
+0.206009,
+0.171506
 ]
 },
 {
@@ -13126,6 +17059,115 @@ false,
 "as": [
 "DM",
 "CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1014,
+1030,
+1039,
+1034,
+1042
+],
+"notes": [],
+"player_id": 1037,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.609238,
+0.521754,
+0.564225,
+0.283867,
+0.490996
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1040,
+1026,
+1042,
+1029,
+1039
+],
+"notes": [],
+"player_id": 1037,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.50529,
+0.41316,
+0.37598,
+0.335729,
+0.367201
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.24 -> 0.19+)"
+],
+"ids": [
+1019,
+1030,
+1013,
+1032,
+1042
+],
+"notes": [
+"his npxG+xA per 90 is below the DM median (0.44), so matching it is a low bar."
+],
+"player_id": 1037,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.443366,
+0.547227,
+0.366357,
+0.37933,
+0.225391
+]
+},
+{
+"as": [
+"DM",
+"CM",
 "DM"
 ],
 "empty_reason": null,
@@ -13364,6 +17406,113 @@ false,
 0.144446,
 0.183259,
 -0.279631
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1021,
+1036,
+1012,
+1031,
+1017
+],
+"notes": [],
+"player_id": 1038,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.455739,
+0.466744,
+0.38112,
+0.376833,
+0.269719
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1017,
+1031,
+1012,
+1033,
+1015
+],
+"notes": [],
+"player_id": 1038,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.62294,
+0.539452,
+0.583558,
+0.432913,
+0.375987
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.44 -> 0.35+)"
+],
+"ids": [
+1012,
+1031,
+1021,
+1025,
+1039
+],
+"notes": [],
+"player_id": 1038,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.576923,
+0.427807,
+0.464485,
+0.282526,
+0.221039
 ]
 },
 {
@@ -13607,6 +17756,113 @@ false,
 {
 "as": [
 "CM",
+"DM",
+"CM",
+"DM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1030,
+1014,
+1037,
+1042,
+1034
+],
+"notes": [],
+"player_id": 1039,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.422048,
+0.458294,
+0.390672,
+0.369379,
+0.237109
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CM",
+"DM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1029,
+1022,
+1037,
+1019,
+1027
+],
+"notes": [],
+"player_id": 1039,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.329356,
+0.416725,
+0.269303,
+0.416042,
+0.261121
+]
+},
+{
+"as": [
+"DM",
+"CM",
+"DM",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.75 -> 0.60+)"
+],
+"ids": [
+1022,
+1026,
+1017,
+1031,
+1012
+],
+"notes": [],
+"player_id": 1039,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+2,
+3,
+4,
+6,
+9
+],
+"similarity": [
+0.37566,
+0.25677,
+0.215056,
+0.237003,
+0.113889
+]
+},
+{
+"as": [
+"CM",
 "CM",
 "DM"
 ],
@@ -13832,6 +18088,115 @@ false,
 -0.189665,
 -0.208923,
 -0.170192
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CM",
+"DM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1024,
+1013,
+1035,
+1020,
+1036
+],
+"notes": [],
+"player_id": 1040,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.51398,
+0.465384,
+0.356672,
+0.256229,
+0.047781
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CM",
+"DM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1024,
+1037,
+1035,
+1013,
+1029
+],
+"notes": [],
+"player_id": 1040,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.444077,
+0.50529,
+0.328422,
+0.328439,
+0.317298
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CM",
+"DM",
+"CM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.28 -> 0.22+)"
+],
+"ids": [
+1024,
+1041,
+1027,
+1014,
+1029
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1040,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.284832,
+0.41356,
+0.164652,
+0.358354,
+0.128958
 ]
 },
 {
@@ -14094,6 +18459,115 @@ false,
 "as": [
 "CB",
 "CB",
+"DM",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1042,
+1006,
+1014,
+1001,
+1011
+],
+"notes": [],
+"player_id": 1041,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.366124,
+0.238404,
+0.34836,
+0.177054,
+0.113816
+]
+},
+{
+"as": [
+"CB",
+"CB",
+"DM",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1011,
+1007,
+1038,
+1004,
+1001
+],
+"notes": [],
+"player_id": 1041,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.246568,
+0.182615,
+0.350631,
+0.181367,
+0.17151
+]
+},
+{
+"as": [
+"CB",
+"DM",
+"CB",
+"CB",
+"CB"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.41 -> 0.33+)"
+],
+"ids": [
+1001,
+1018,
+1011,
+1010,
+1004
+],
+"notes": [
+"his npxG+xA per 90 is below the CB median (0.72), so matching it is a low bar."
+],
+"player_id": 1041,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.138093,
+0.502933,
+0.132714,
+0.096111,
+0.092727
+]
+},
+{
+"as": [
+"CB",
+"CB",
 "CB",
 "DM"
 ],
@@ -14340,6 +18814,115 @@ false,
 0.049171,
 -0.014187,
 -0.152896
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CB",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on passing, which counts 3x"
+],
+"ids": [
+1037,
+1022,
+1006,
+1030,
+1014
+],
+"notes": [],
+"player_id": 1042,
+"query": {
+"focus": "passing_volume"
+},
+"rank": [],
+"similarity": [
+0.513009,
+0.486505,
+0.512499,
+0.399452,
+0.372369
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CB",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on shooting, which counts 3x"
+],
+"ids": [
+1037,
+1018,
+1006,
+1039,
+1022
+],
+"notes": [],
+"player_id": 1042,
+"query": {
+"focus": "shooting"
+},
+"rank": [],
+"similarity": [
+0.358728,
+0.560206,
+0.407428,
+0.253736,
+0.287548
+]
+},
+{
+"as": [
+"CM",
+"DM",
+"CB",
+"CM",
+"DM"
+],
+"empty_reason": null,
+"filters": [
+"focused on defending, which counts 3x",
+"at 80%+ of his npxG+xA per 90 (0.55 -> 0.44+)"
+],
+"ids": [
+1030,
+1022,
+1009,
+1034,
+1012
+],
+"notes": [
+"his npxG+xA per 90 is below the CM median (0.59), so matching it is a low bar."
+],
+"player_id": 1042,
+"query": {
+"focus": "defending",
+"level": 80
+},
+"rank": [
+1,
+2,
+3,
+4,
+5
+],
+"similarity": [
+0.488851,
+0.269629,
+0.431566,
+0.379787,
+0.214718
 ]
 },
 {

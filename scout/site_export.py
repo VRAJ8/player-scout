@@ -117,7 +117,8 @@ def touches(grids: dict[int, np.ndarray]) -> dict:
 
 
 QUERIES = [{}, {"set_pieces": 70}, {"level": 80}, {"max_age": 23},
-           {"set_pieces": 70, "level": 80}]
+           {"set_pieces": 70, "level": 80},
+           {"focus": "passing_volume"}, {"focus": "shooting"}, {"focus": "defending", "level": 80}]
 
 
 def expected(index: ScoutIndex, player_ids: list[int], queries=QUERIES, n: int = 10) -> list[dict]:

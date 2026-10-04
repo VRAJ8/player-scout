@@ -116,3 +116,9 @@ def test_compare_uses_a_shared_role(client):
     # Bentancur (DM, CB) and van Dijk (CB) share CB.
     body = client.get("/api/compare?a=107&b=103").json()
     assert body["similarity"] is not None and body["similarity_role"] == "CB"
+
+
+def test_similar_takes_a_focus_and_refuses_an_unknown_one(client):
+    body = client.get("/api/players/101/similar?n=5&focus=passing_volume").json()
+    assert body["filters"][0] == "focused on passing, which counts 3x"
+    assert client.get("/api/players/101/similar?focus=vibes").status_code == 422

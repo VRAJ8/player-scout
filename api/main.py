@@ -37,27 +37,37 @@ WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 SUMMARY = ["player_id", "player", "team", "league", "role", "age", "minutes",
            "matches_in_window", "npxg90", "xa90", "sp_90", "sp_ch100", "sp_pct"]
 LAST_N, MIN_MINUTES, MIN_STARTS = 15, 270, 5
+# The site's season view: the last 38 matches (about a season), with a
+# season's floors. Form shifts a 15-match profile; this one holds steadier.
+SEASON_N, SEASON_MINUTES, SEASON_STARTS = 38, 900, 10
 RELOAD_SECONDS = float(os.environ.get("SCOUT_RELOAD_SECONDS", 60))
 
 
-def load() -> tuple[ScoutIndex, dict]:
-    """Build the index from the data on disk, plus what the UI shows about it."""
-    matches = load_matches(None)
-    index = build_index(last_n=LAST_N, min_minutes=MIN_MINUTES, min_starts=MIN_STARTS,
-                        matches=matches, sp_history=set_piece_history())
+def describe(index: ScoutIndex, matches: pd.DataFrame, window: int, min_minutes: int,
+             min_starts: int) -> dict:
+    """What the UI shows about an index: who's in it and what it's built on."""
     dates = pd.to_datetime(matches["date"], errors="coerce")
-    meta = {
+    return {
         "players": len(index.players),
         "roles": index.players["role"].value_counts().to_dict(),
         "leagues": sorted(index.players["league"].dropna().unique().tolist()),
         "seasons": sorted(matches["season"].dropna().astype(str).unique().tolist()),
         "matches": int(matches["game_id"].nunique()),
         "latest_match": dates.max().date().isoformat() if dates.notna().any() else None,
-        "window": LAST_N, "min_minutes": MIN_MINUTES, "min_starts": MIN_STARTS,
+        "window": window, "min_minutes": min_minutes, "min_starts": min_starts,
         "features": len(index.feature_cols),
         "loaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
-    return index, meta
+
+
+def load(window: int = LAST_N, min_minutes: int = MIN_MINUTES, min_starts: int = MIN_STARTS,
+         matches: pd.DataFrame | None = None) -> tuple[ScoutIndex, dict]:
+    """Build the index from the data on disk, plus what the UI shows about it
+    (the site's season view: window=SEASON_N with the season floors)."""
+    matches = load_matches(None) if matches is None else matches
+    index = build_index(last_n=window, min_minutes=min_minutes, min_starts=min_starts,
+                        matches=matches, sp_history=set_piece_history())
+    return index, describe(index, matches, window, min_minutes, min_starts)
 
 
 def data_signature(directory: Path = DATA_PROCESSED) -> tuple:
@@ -199,11 +209,14 @@ def create_app(index: ScoutIndex | None = None, meta: dict | None = None) -> Fas
                 n: int = Query(10, ge=1, le=30),
                 max_age: int | None = Query(None, ge=15, le=45),
                 set_pieces: int | None = Query(None, ge=0, le=100),
-                level: int | None = Query(None, ge=1, le=300)) -> dict:
+                level: int | None = Query(None, ge=1, le=300),
+                focus: str | None = Query(None, description="a trait group to count 3x")) -> dict:
         ix = idx(request)
         row_or_404(ix, player_id)
+        if focus is not None and focus not in BUCKET_LABELS:
+            raise HTTPException(422, f"focus must be one of {sorted(BUCKET_LABELS)}")
         found = search(ix, player_id, n=n, max_age=max_age,
-                       set_pieces=set_pieces, level=level)
+                       set_pieces=set_pieces, level=level, focus=focus)
         return {"player": summary(found.player), "roles": ix.rows(player_id)["position_group"].tolist(),
                 "results": records(found.results),
                 "filters": found.filters, "empty_reason": found.empty_reason,

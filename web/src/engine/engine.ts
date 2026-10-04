@@ -49,7 +49,14 @@ export type Bundle = { meta: BundleMeta; players: PlayerRec[]; vectors: VectorRo
 
 export type Hit = PlayerRec & { similarity: number; as: string; rank?: number }
 
-export type Filters = { maxAge?: number | null; setPieces?: number | null; level?: number | null }
+export type Filters = {
+  maxAge?: number | null; setPieces?: number | null; level?: number | null
+  /** a trait group (meta.features[].bucket) to count FOCUS_FACTOR times */
+  focus?: string | null
+}
+
+/** ScoutIndex's FOCUS_FACTOR: a focused search counts one trait group this many times. */
+export const FOCUS_FACTOR = 3
 
 export type SearchResult = {
   player: PlayerRec
@@ -92,11 +99,12 @@ export class Engine {
   find(id: number, n = 10, filters: Filters = {}): Hit[] {
     const me = this.player(id)
     const mine = this.byPlayer.get(id)!
+    const scale = filters.focus ? this.focusScale(filters.focus) : null
     const perRole: Hit[][] = mine.map((r) => {
       const group = this.byGroup.get(r.group)!
       const k = Math.min(group.length, Math.max(n * 6, 60)) // over-fetch, then filter
       const nearest = group
-        .map((g) => ({ g, sim: cosine(r, g) }))
+        .map((g) => ({ g, sim: scale ? scaledCosine(r, g, scale) : cosine(r, g) }))
         .sort((a, b) => b.sim - a.sim)
         .slice(0, k)
       return nearest
@@ -124,20 +132,34 @@ export class Engine {
     return picks.sort((a, b) => a.order - b.order).map((p) => p.hit).slice(0, n)
   }
 
+  /** Squared per-feature multipliers for a focus (squared: both sides are scaled). */
+  private focusScale(focus: string): Float64Array {
+    if (!this.meta.features.some((f) => f.bucket === focus)) throw new Error(`unknown focus: ${focus}`)
+    return Float64Array.from(this.meta.features, (f) => (f.bucket === focus ? FOCUS_FACTOR ** 2 : 1))
+  }
+
+  /** scout.search.focus_text */
+  focusText(focus: string): string {
+    const label = this.meta.features.find((f) => f.bucket === focus)!.bucket_label
+    return `focused on ${label.toLowerCase()}, which counts ${FOCUS_FACTOR}x`
+  }
+
   /** scout.search.search: plain, or filtered within his POOL closest. */
   search(id: number, n = 10, f: Filters = {}): SearchResult {
     const me = this.player(id)
     const maxAge = f.maxAge ?? null
+    const focus = f.focus ?? null
+    const focused = focus ? [this.focusText(focus)] : []
     if (f.setPieces == null && f.level == null) {
-      const results = this.find(id, n, { maxAge })
+      const results = this.find(id, n, { maxAge, focus })
       return {
-        player: me, results, filters: [], notes: [],
+        player: me, results, filters: focused, notes: [],
         emptyReason: results.length ? null
           : `No one else in his role (${me.role}) clears the minutes and starts floors.`,
       }
     }
-    const pool = this.find(id, this.meta.pool, { maxAge }).map((h, i) => ({ ...h, rank: i + 1 }))
-    const filters: string[] = []
+    const pool = this.find(id, this.meta.pool, { maxAge, focus }).map((h, i) => ({ ...h, rank: i + 1 }))
+    const filters: string[] = [...focused]
     let ok = pool.map(() => true)
     let bar: number | null = null
     if (f.setPieces != null) {
@@ -195,6 +217,17 @@ function cosine(a: Row, b: Row): number {
   let dot = 0
   for (let i = 0; i < a.v.length; i++) dot += a.v[i] * b.v[i]
   return dot / (a.norm * b.norm)
+}
+
+/** Cosine with every feature scaled on both sides: s2 holds the squared scales. */
+function scaledCosine(a: Row, b: Row, s2: Float64Array): number {
+  let dot = 0, na = 0, nb = 0
+  for (let i = 0; i < a.v.length; i++) {
+    dot += a.v[i] * b.v[i] * s2[i]
+    na += a.v[i] * a.v[i] * s2[i]
+    nb += b.v[i] * b.v[i] * s2[i]
+  }
+  return dot / (Math.sqrt(na) * Math.sqrt(nb))
 }
 
 function keep(h: Hit, _me: PlayerRec, f: Filters): boolean {
