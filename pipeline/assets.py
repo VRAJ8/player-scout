@@ -237,6 +237,9 @@ def live_generated_at(url: str = SITE_URL, tries: int = 6) -> str | None:
     deps=[site_data],
     group_name="site",
     kinds={"vercel"},
+    # Vercel has answered a deploy "Not authorized" and taken the same one a
+    # minute later, twice: retry before calling it a failure.
+    retry_policy=dg.RetryPolicy(max_retries=2, delay=60),
     check_specs=[
         dg.AssetCheckSpec("serves_this_export", asset="live_site",
                           description="The public site's meta.json is the one just exported."),
