@@ -627,6 +627,24 @@ numbers, and checked against them before anything is published.
   (rounds 3-4), 5 publishable. Small samples: one report flips a round.
 - Rounds kept in data/processed/reports_sample_v{1,2,3}.json (round 4 is
   in reports.json) and logs/reports_sample_v{1,2,3,4}.log.
+- First batch, 4 Oct 2026 (`--all --limit 25`, most-played first, so 14
+  centre-backs): 23 new players, 6 publishable (Scott, Mata, Groß, van
+  Hecke, Deman, Eggestein); all 3 defensive midfielders passed, 2 of 14
+  centre-backs. ~$0.18 a player at API prices, not billed. Centre-back
+  drafts reach for explanations: four said their box touches come "at set
+  plays" -- plausible, but nothing in the facts splits touches, shots or
+  aerials by situation (only passing and creation exclude set pieces,
+  which the guide had blurred: now exact), and several linked two traits
+  as cause and effect ("that partly reflects how often he plays long").
+  OVERREACH grew to cover both, a share of "his play/distribution", and
+  set pieces outside their own section; over every report so far the
+  patterns match only real overreach (one false alarm, a set-pieces
+  section naming set pieces, now exempt). A report the judge fails now
+  gets a second round, rewritten with the judge's errors attached
+  (`ROUNDS`, `--all --retry`), where before it was simply dropped. The key
+  no longer includes the instructions' version, so a published report
+  stays published when they improve; the old key had the batch rewrite
+  van Dijk and Bruno, unpublished both times.
 - On the site (4 Oct 2026): a "Scouting report" panel under the player's
   name (`web/src/components/Report.tsx`, data via `web/src/data/reports.ts`)
   -- headline and style, the rest behind "Read the full report" (stands
