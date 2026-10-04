@@ -3,7 +3,9 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Refresh the current season twice a week, after the weekend's and the
-  midweek's matches (scripts/refresh.py). Install:
+  midweek's matches (scripts/refresh.py), and deploy the site when every
+  blocking check passes (--deploy; a failed check stops it before the
+  deploy, and posts a notification). Install:
     cp scripts/com.player-scout.refresh.plist ~/Library/LaunchAgents/
     launchctl load ~/Library/LaunchAgents/com.player-scout.refresh.plist
   A run missed while the Mac slept happens when it wakes. caffeinate -i keeps
@@ -20,6 +22,7 @@
         <string>-i</string>
         <string>/Users/vrajpatel/Documents/player-scout/.venv/bin/python</string>
         <string>/Users/vrajpatel/Documents/player-scout/scripts/refresh.py</string>
+        <string>--deploy</string>
     </array>
 
     <!-- Tuesday and Friday, 07:30 local -->

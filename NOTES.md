@@ -231,16 +231,19 @@ whoscored_events [season] -> understat_xg [season] -> site_data -> live_site
 - Retries: the ingest once after 5 min (it resumes from its cache), Understat
   twice after 2 min.
 - Jobs: `refresh` (one season: events, xG, checked export) and `deploy`
-  (live_site). Deploying stays a separate decision: `scripts/refresh.py
-  --deploy` or the UI's button.
-- Schedule: launchd runs `scripts/refresh.py` Tuesday and Friday 07:30
+  (live_site): `scripts/refresh.py --deploy` runs both, the UI either.
+  The deploy retries twice, a minute apart: Vercel has answered "Not
+  authorized" and taken the same deploy a minute later, twice.
+- Schedule: launchd runs `scripts/refresh.py --deploy` Tuesday and Friday 07:30
   (`scripts/com.player-scout.refresh.plist`, under caffeinate -i; install
   with `cp` + `launchctl load`, see the file). Not Dagster's scheduler: it
   needs a daemon up all the time and skips ticks missed while the laptop
   sleeps; launchd runs a missed job on wake. Runs land in `.dagster/`
   (DAGSTER_HOME, SQLite, gitignored but for `dagster.yaml`, telemetry off),
   so the UI (`scripts/pipeline_ui.sh`) shows scheduled runs too. A failed
-  run posts a macOS notification and exits 1.
+  run posts a macOS notification and exits 1. The schedule deploys since
+  3 Oct 2026: the refresh's blocking checks are the gate, and a failed one
+  stops the run before live_site.
 - First real run, 1 Oct 2026, in the international break (no top-five match
   between 21 Sept and 10 Oct): 6.6 min -- 5 min of it the ingest reading
   fixture lists to find 0 new matches, 11 s of Understat, 1 min 22 s of
