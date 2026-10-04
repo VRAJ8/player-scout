@@ -310,3 +310,41 @@ def test_a_real_share_of_touches_is_not_overreach(facts):
     r = faithful(facts)
     r["style"] = f"Most of his touches come in the middle third ({facts['touches_pct']['middle_third']}%)."
     assert reports.check(r, facts) == []
+
+
+@pytest.mark.parametrize("phrase", ["A large share of his play happens in the air.",
+                                    "His passing into the box feeds his xA.",
+                                    "That comes with a low completion rate."])
+def test_shares_of_his_play_and_causes_are_sent_back(facts, phrase):
+    r = faithful(facts)
+    r["style"] = phrase
+    assert any(" claims " in p for p in reports.check(r, facts))
+
+
+def test_the_key_ignores_the_instructions(facts, monkeypatch):
+    before = reports.key(facts)
+    monkeypatch.setattr(reports, "PROMPT_VERSION", "changed")
+    assert reports.key(facts) == before        # a published report stays published
+
+
+def test_a_report_the_judge_failed_gets_one_more_round_with_its_errors(script, facts):
+    judged = {"facts": facts, "report": {}, "problems": [], "rounds": 1,
+              "judge": {"problems": [{"quote": "q", "issue": "a rank read as a rate", "severity": "error"},
+                                     {"quote": "m", "issue": "loose", "severity": "minor"}]}}
+    assert script.problems_of(judged) == ['"q": a rank read as a rate']
+    ctx = SimpleNamespace(index=SimpleNamespace(players={"player_id": __import__("pandas").Series([1000])}),
+                          facts=lambda pid: facts)
+    assert script.stale(ctx, {"1000": judged}) == {1000: (facts, ['"q": a rank read as a rate'])}
+    assert script.stale(ctx, {"1000": {**judged, "rounds": 2}}) == {}          # no third round
+    published = {**judged, "judge": {"problems": []}}
+    assert script.stale(ctx, {"1000": published}) == {}
+
+
+def test_set_pieces_are_named_only_in_their_own_section(facts):
+    r = faithful(facts)
+    r["style"] = "He gets into the box at set plays."
+    assert any(" claims where" in p for p in reports.check(r, facts))
+    r = faithful(facts)
+    r["set_pieces"] = "No big chances from set pieces."
+    facts_sp = {**facts, "set_pieces": {"deliveries_per90": 2.0}}
+    assert not any(" claims " in p for p in reports.check(r, facts_sp))

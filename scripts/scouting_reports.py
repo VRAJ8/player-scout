@@ -5,6 +5,7 @@
     python scripts/scouting_reports.py "Michael Olise" "Declan Rice"  # write, check and judge them now
     python scripts/scouting_reports.py --all                          # who needs a report, and what it would cost
     python scripts/scouting_reports.py --all --limit 50               # write the 50 most-played of those, one by one
+    python scripts/scouting_reports.py --all --retry --limit 50       # only the unpublished, rewritten with their problems
     python scripts/scouting_reports.py --all --submit                 # or send them all as one API batch, half price
     python scripts/scouting_reports.py --judge --submit               # send the checked ones to be judged
     python scripts/scouting_reports.py --collect [--wait]             # fetch a batch's results and check them
@@ -51,7 +52,8 @@ from scout.pipeline_events import load_matches
 SITE = ROOT / "web" / "public" / "data"
 STORE = DATA_PROCESSED / "reports.json"
 PENDING = DATA_PROCESSED / "reports_batch.json"
-ATTEMPTS = 2
+ATTEMPTS = 2       # drafts per round: a draft the code checks send back is rewritten once
+ROUNDS = 2         # an unpublished report gets one more round, its problems attached
 # Server-side fallback: if a request is declined, the API re-runs it on the
 # model Anthropic recommends for that case, in the same call. Not available
 # on the Batches API, where a refusal is just a failed report.
@@ -204,8 +206,8 @@ def record(f: dict, report, problems: list[str], reply: Reply | None, *, attempt
 # ----------------------------------------------------------------------------
 # Now: one request at a time, for a few players
 
-def write_now(sender, f: dict, model: str) -> dict:
-    feedback, spent, reply, problems, rejected = None, 0.0, None, [], []
+def write_now(sender, f: dict, model: str, feedback: list[str] | None = None, rounds: int = 1) -> dict:
+    spent, reply, problems, rejected = 0.0, None, [], []
     for attempt in range(1, ATTEMPTS + 1):
         reply = sender.send(reports.request(f, feedback, model=model))
         spent += reply.cost
@@ -216,6 +218,7 @@ def write_now(sender, f: dict, model: str) -> dict:
         rejected.append(problems)
     rec = record(f, reply.data, problems, reply, attempts=attempt, cost=spent, via=sender.name)
     rec["rejected"] = rejected[:-1] if problems else rejected   # drafts the checks sent back
+    rec["rounds"] = rounds
     if reply.data is not None and not problems:
         judged = sender.send(reports.judge_request(f, reply.data, model=model))
         rec["judge"] = judged.data if judged.data else {
@@ -264,16 +267,25 @@ def show(rec: dict) -> None:
 # ----------------------------------------------------------------------------
 # Batches: everyone at once, at half price
 
+def problems_of(rec: dict) -> list[str]:
+    """Why a report isn't published, as feedback for its next round."""
+    if rec["problems"]:
+        return rec["problems"]
+    return [f'"{p["quote"]}": {p["issue"]}' for p in (rec.get("judge") or {}).get("problems", [])
+            if p["severity"] == "error"]
+
+
 def stale(ctx: Context, store: dict) -> dict[int, tuple[dict, list[str] | None]]:
-    """Players whose report is missing, out of date, or failed and has a try left."""
+    """Players whose report is missing, rests on facts that have changed, or
+    isn't published and has a round left (rewritten with its problems)."""
     out = {}
     for pid in ctx.index.players["player_id"].astype(int):
         f = ctx.facts(pid)
         rec = store.get(str(pid))
-        if rec is None or rec["key"] != reports.key(f):
+        if rec is None or reports.key(rec["facts"]) != reports.key(f):
             out[pid] = (f, None)
-        elif rec["problems"] and rec["attempts"] < ATTEMPTS:
-            out[pid] = (rec["facts"], rec["problems"])
+        elif not reports.published(rec) and rec.get("rounds", 1) < ROUNDS:
+            out[pid] = (rec["facts"], problems_of(rec))
     return out
 
 
@@ -340,6 +352,7 @@ def collect(api, store: dict, wait: bool) -> None:
             problems = [reply.why] if reply.why else reports.check(reply.data, f)
             store[pid] = record(f, reply.data, problems, reply, attempts=attempts, cost=reply.cost,
                                 via="api", batch=True)
+            store[pid]["rounds"] = keep[pid].get("rounds", 1)
             ok = not problems
         else:
             rec = store[pid]
@@ -367,6 +380,8 @@ def main() -> None:
     ap.add_argument("--collect", action="store_true", help="fetch the batch that is out")
     ap.add_argument("--wait", action="store_true", help="with --collect: wait until the batch ends")
     ap.add_argument("--limit", type=int, help="with --all: write this many now, most-played first")
+    ap.add_argument("--retry", action="store_true",
+                    help="with --all: only reports that aren't published, rewritten with their problems")
     ap.add_argument("--via", choices=["cli", "api"], default="cli",
                     help="cli: your Claude subscription (default); api: ANTHROPIC_API_KEY, billed")
     ap.add_argument("--budget", type=float, default=20.0, help="refuse a batch estimated above this ($)")
@@ -390,6 +405,8 @@ def main() -> None:
     ctx = Context()
     if args.all:
         todo = stale(ctx, store)
+        if args.retry:
+            todo = {pid: v for pid, v in todo.items() if v[1] is not None}
         retry = sum(fb is not None for _, fb in todo.values())
         print(f"{len(todo)} of {len(ctx.index.players)} players need a report "
               f"({retry} rewrites of failed ones); {estimate(store, len(todo))}")
@@ -398,16 +415,17 @@ def main() -> None:
             first = sorted(todo, key=lambda pid: -minutes[pid])[:args.limit]
             sender = Cli() if args.via == "cli" else Api()
             for pid in first:
-                f, _ = todo[pid]
-                store[str(pid)] = write_now(sender, f, args.model)
+                f, feedback = todo[pid]
+                rounds = store[str(pid)].get("rounds", 1) + 1 if feedback else 1
+                store[str(pid)] = write_now(sender, f, args.model, feedback, rounds)
                 write(STORE, store)
                 show(store[str(pid)])
             return
         if args.submit:
-            attempts = {pid: (store[str(pid)]["attempts"] + 1 if fb else 1) for pid, (_, fb) in todo.items()}
+            rounds = {pid: (store[str(pid)].get("rounds", 1) + 1 if fb else 1) for pid, (_, fb) in todo.items()}
             submit(client(), "report",
                    {pid: reports.request(f, fb, model=args.model, ttl="1h") for pid, (f, fb) in todo.items()},
-                   {str(pid): {"facts": f, "attempts": attempts[pid]} for pid, (f, _) in todo.items()},
+                   {str(pid): {"facts": f, "attempts": 1, "rounds": rounds[pid]} for pid, (f, _) in todo.items()},
                    args.budget, store)
         return
 

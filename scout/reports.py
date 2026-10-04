@@ -216,8 +216,8 @@ GUIDE = """How the facts are made
 - Similarity (0 to 1) compares styles within a role: who does the same things in the same proportions. It never means equally good. "compared_as" means the match was made in another role he also plays.
 - Lists are in the site's order. For a player in more than one role, they take turns between his roles, so a lower similarity can come before a higher one; "leads" means first in that order. "closest" is his list as the site shows it. "closest_at_his_level" keeps those of his 30 closest who match his output. "closest_over_last_38_matches" is the same search over a longer stretch, so it is steadier than his recent form.
 - "touches_pct" says where he has the ball: by third (own, middle, final) and by lane (left, centre, right).
-- "seasons" are whole completed seasons, each ranked against that season's players. "previous_season_self_rank" is where his previous season's profile ranked among everyone in his role that season: rank 1 means he still played most like himself.
-- Set pieces are kept out of style. Deliveries per 90 is his duty, which is the coach's choice; the delivery quality percentile rates the chances his deliveries create, among regular takers."""
+- "seasons" are whole completed seasons, each ranked against that season's players. "previous_season_self_rank" is where his previous season's profile ranked among everyone in his role that season: rank 1 means he still played most like himself. His first season has none: there was nothing before it to compare.
+- Set pieces are kept out of his passing and creation numbers, which count open play only. Shots, touches in the box, npxG, aerial duels and defensive actions count every situation, set pieces included, and the facts don't split them: never say where they came from. Deliveries per 90 is his set-piece duty, which is the coach's choice; the delivery quality percentile rates the chances his deliveries create, among regular takers."""
 
 SYSTEM = f"""You write scouting reports for a football club's recruitment team. Each report describes how one player plays, from a sheet of facts produced by a style-similarity engine covering Europe's top five leagues. The reader is a head of recruitment who knows the game well and has a minute to read.
 
@@ -238,6 +238,7 @@ Rules
 - Use only the facts. Every number you write must appear in the facts exactly as given, and percentiles are written as whole numbers ("97th percentile"). Do not calculate new numbers: no differences, ratios, sums or averages.
 - Name only players, clubs and leagues that appear in the facts, spelled exactly as there. When you say who leads a list, take them in the facts' order, ties included.
 - Say what the numbers count, not why it happens or what opponents do. Headed passes are headers he plays on, not second balls he wins; being dribbled past rarely is not "nobody beats him"; progressive passes against his peers do not make him his team's "main route", "hub" or "focal point".
+- Each trait is a separate rank: don't link two as cause and effect ("feeds", "comes with", "the cost of"). Put them side by side and let the reader draw the line.
 - Say nothing the facts cannot show: physique, pace, footedness, age-based predictions, personality, injuries, value, contracts, or what his coach asks of him.
 - Match words to percentiles: 90 and above "among the most in his role"; 75 to 89 "more than most"; 25 and below "less than most"; 10 and below "among the fewest". Do not call anything between 25 and 75 a strength or a weakness. No "never", "always" or "only".
 - Write "plays like", never "as good as": similarity is about style.
@@ -330,8 +331,9 @@ def key(f: dict) -> str:
     """What a report rests on. When it changes the report is rewritten; until
     then it stands, dated, like a scout's: percentiles drift a point or two
     every matchday, and rewriting 1,865 reports twice a week for that would
-    cost more than the rest of the project."""
-    core = {"prompt": PROMPT_VERSION, "role": f["player"]["role"], "club": f["player"]["club"],
+    cost more than the rest of the project. Not the instructions: a report
+    that passed its checks stays good when they improve."""
+    core = {"role": f["player"]["role"], "club": f["player"]["club"],
             "high": sorted(t["trait"] for t in f["standouts"]["high"]),
             "low": sorted(t["trait"] for t in f["standouts"]["low"]),
             "closest": [p["player_id"] for p in f["closest"][:5]],
@@ -377,8 +379,17 @@ OVERREACH = {
         re.compile(r"\b(?:high|low) (?:rate|share)\b|\bwins most\b|\bmost of (?:his|the) (?:duels|headers|aerials)\b"
                    r"|\bmajority of\b|\busually end in his favour\b"
                    # a share of his own passing; touch shares are real shares (touches_pct), so not those
-                   r"|\b(?:much|most|a lot|a large (?:amount|share|part)|the bulk) of (?:his|that) pass(?:ing|es)\b", re.I),
+                   r"|\b(?:much|most|a lot|a large (?:amount|share|part)|the bulk) of (?:his|that) pass(?:ing|es)\b"
+                   r"|\b(?:a large|a big|a high|a small|a low) share of his\b|\bshare of his (?:play|game)\b"
+                   r"|\b(?:a lot|much|most|many) of his (?:distribution|involvement|play|game|aerial|headers|duels|defending)\b",
+                   re.I),
+    "one trait causing another, when each is a separate rank":
+        re.compile(r"\b(?:feeds|fuels|comes with|the cost of|which explains|partly reflects|reflects how|goes? with)\b", re.I),
+    "where his touches or shots come from, which the facts don't split":
+        re.compile(r"\b(?:at|from|for|on) set[- ](?:plays?|pieces?|ups?)\b", re.I),
 }
+# Sections a pattern doesn't apply to: set pieces are the set_pieces section's subject.
+OVERREACH_SKIP = {"where his touches or shots come from, which the facts don't split": {"set_pieces"}}
 
 
 def numbers(text: str) -> set[float]:
@@ -425,6 +436,8 @@ def check(report: dict, f: dict) -> list[str]:
             if w.lower() not in vocab and w.lower() not in COMMON:
                 problems.append(f"{where}: '{w}' is not a name in the facts")
         for claim, pattern in OVERREACH.items():
+            if where in OVERREACH_SKIP.get(claim, ()):
+                continue
             for m in pattern.finditer(text):
                 problems.append(f"{where}: \"{m.group(0)}\" claims {claim}")
 
