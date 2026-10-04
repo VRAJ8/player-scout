@@ -15,3 +15,6 @@ downloaded_files/
 
 # MLflow runs and artifacts (scripts/train_embeddings.py)
 mlruns/
+
+# API keys (scripts/scouting_reports.py reads ANTHROPIC_API_KEY from it)
+.env
