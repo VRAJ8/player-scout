@@ -20,3 +20,5 @@ torch>=2.9
 mlflow>=3.0
 # the football reference panel (scout/football_panel.yaml)
 pyyaml>=6.0
+# scouting reports (scripts/scouting_reports.py; the tests don't need it)
+anthropic>=1.11

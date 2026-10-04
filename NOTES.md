@@ -53,6 +53,8 @@ scout/retrieval.py         the transfer test as a benchmark for any vectors over
 scripts/train_embeddings.py  player-disjoint CV, a locked test set, MLflow (mlruns/)
 scout/football_panel.yaml  a person's football judgement: who should be near the top of whose list
 scout/panel.py             scores an engine against it (scripts/football_panel.py prints it)
+scout/reports.py           scouting reports: facts -> Claude -> checked in code and by a judge
+scripts/scouting_reports.py  writes them (a few now, or everyone as one batch)
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
 web/                       React + TypeScript (Vite) front end
 ```
@@ -140,6 +142,9 @@ python scripts/scout.py "Pedri" --min-minutes 450
 python scripts/scout.py "Declan Rice" --set-pieces      # of his 30 closest, top-30% deliverers
 python scripts/scout.py "Harry Kane" --level            # of his 30 closest, 80%+ of his npxG+xA
 python scripts/scout.py "Trent Alexander-Arnold" --focus passing_volume   # the brief: his passing counts 3x
+python scripts/scouting_reports.py --dry-run "Michael Olise"   # a report's facts and request, no API call
+python scripts/scouting_reports.py "Michael Olise"             # write, check, judge (on the Claude subscription)
+python scripts/scouting_reports.py --all                       # who needs a report, and the batch's cost
 ```
 
 Long runs (a backfill): every league, three at a time, detached:
@@ -519,6 +524,110 @@ Dev CV, recall@10 (280 movers, 1,049 stayers; engine 45.0% and 71.0%):
   to the lists; a metric gain that fails it doesn't ship. Today's engine
   stays.
 
+## Scouting reports (3 Oct 2026)
+
+A few paragraphs per player on how he plays, as a scout would write them
+for a head of recruitment -- written by Claude (`claude-opus-5-5`) from his
+numbers, and checked against them before anything is published.
+
+- Facts first (`scout/reports.facts`): from the index and site data his page
+  shows -- role and other roles, the window, trait groups, his standouts
+  (80th percentile and up, 20th and down, at most 10 each, with the per-90
+  behind them where it means something), output against his role's median,
+  touch shares by third and lane (the heatmap's numbers), his list with
+  what the first five share and where they differ (75th+ for both; 25+
+  points apart), the level-filtered list, the 38-match list, his completed
+  seasons, set pieces when he takes them. ~2,700 tokens; the instructions
+  (~1,000) are cached.
+- Shape: structured output, a JSON schema (`reports.SCHEMA`): headline,
+  style, stands_out and does_little (each item names a trait from an enum
+  of the 37 features), plays_like (by player_id), level, trend, set_pieces,
+  caveat. The schema guarantees the shape; the checks the content.
+- Checks in code (`reports.check`), each with a test that fails without it:
+  every number in the text is in the facts (1,067 and 1067, 97th and 97
+  match); a stands_out item comes from standouts.high, a does_little one
+  from standouts.low, and quotes only that trait's own numbers; plays_like
+  ids are in his lists and the text names the player; capitalised words
+  that aren't a sentence's first are names in the facts (or ordinary words:
+  `COMMON`); no trend without two profiled seasons, no set pieces unless the
+  facts have them, a caveat under 600 minutes. A draft that fails is
+  written again once, with its problems attached.
+- The judge (`reports.judge_request`): a second request reads the report
+  against the facts for what code can't see -- a right number on the wrong
+  trait, "among the most" for a 60th percentile, a volume read as quality,
+  anything the facts can't show (pace, footedness, his coach's
+  instructions). Published only if it finds no error (`reports.published`).
+- Words match percentiles, in the instructions and the judge: 90+ "among
+  the most in his role", 75-89 "more than most", 25 and below "less than
+  most", 10 and below "among the fewest"; nothing between 25 and 75 is a
+  strength or weakness. Similarity is "plays like", never "as good as".
+- Two routes to the model (`--via`), the same instructions, schema, checks
+  and judge either way. `cli`, the default: the Claude Code CLI on Vraj's
+  subscription (`claude -p --safe-mode --tools "" --json-schema ...` from a
+  neutral directory, so the model sees the report's prompt and nothing
+  else; --bare would demand an API key). No key, no bill, but plan usage
+  limits: samples and a few dozen at a time (`--all --limit N`, most-played
+  first). `api`: ANTHROPIC_API_KEY, billed; everyone as one Message Batch
+  (half price, most done within the hour, instructions cached for an
+  hour), and one at a time with server-side fallback (`fallbacks:
+  "default"`) in case a request is declined. Every report records what its
+  tokens cost at API prices, billed or not, so --all can price a batch;
+  --submit refuses one estimated over --budget ($20).
+- A report stands until what it rests on changes (`reports.key`: role,
+  club, standout traits, his first five, seasons profiled, set pieces, the
+  prompt's version), dated like a scout's ("written 3 Oct, matches through
+  20 Sept"). Rewriting all of them twice a week for a point of percentile
+  drift would cost more than the rest of the project.
+- Kept in `data/processed/reports.json` with the facts each was written
+  from; `scripts/export_site.py` publishes the passing ones as
+  `reports.json`. The key goes in `.env` (gitignored) or the shell.
+- Samples, 3 Oct 2026, on the subscription (`claude-opus-5-5`, effort
+  medium; ~45 s and ~$0.18-0.27 at API prices per player, report and judge,
+  not billed). Round 1, six players: all passed the code checks (two after
+  a rewrite), the judge found 7 errors, 1 publishable (Kane). The errors
+  were overreach, not invented numbers: Rice "the main route into attack"
+  (a percentile ranks him against other clubs' players, not his
+  teammates), van Dijk "wins clearances and second balls" (headed passes
+  count headers), output comparisons built on sums done in the head and
+  wrong, "among the fewest" at the 13th percentile -- and npxG described
+  as excluding set pieces, a mistake in the instructions the judge caught.
+  Fixes: one account of the facts shared by writer and judge, rules
+  against team-share claims and causes, each listed player's npxG+xA
+  given, degree words checked in code. Round 2, same six: 4 errors, 2
+  publishable (Rice, Pedri). Left: ranks read as shares or rates ("much of
+  his passing goes into the box", "wins most of his headers").
+- Round 3, six players the instructions had never seen (Saka, Rodri,
+  Haaland, Trent, Wirtz, Bruno): code checks 6 of 6, 6 judge errors, 2
+  publishable (Saka, Wirtz) -- the same third as round 2, so the fixes
+  held but didn't fit the first six. The same two slips again (Rodri "a
+  lot of his team's possession goes through him", Haaland "wins a high
+  share of his duels"), so they are now caught in code (`OVERREACH`): over
+  all 18 reports the patterns matched 14 phrases, every one a real
+  overreach (6 judge errors, 5 judge minors, 1 the judge missed: Olise
+  "the side's attacks run through him"), no false alarms; they'd have sent
+  back 4 of round 3's 6 errors for a rewrite. Bruno's error was the facts'
+  fault: a hybrid's lists take turns between his roles, so "led by" meant
+  first to the writer and highest similarity to the judge. Every list entry
+  now carries compared_as, and the guide says how lists are ordered.
+- Round 4, six more new players (Yamal, Bellingham, Gvardiol, Kimmich,
+  Mbappé, Saliba), the first with OVERREACH and roles in every list: 3
+  publishable (Bellingham, Gvardiol, Mbappé), 2 judge errors in 5 judged
+  reports. The code checks sent back 3 first drafts, each for a number not
+  in the facts or not the named trait's (Yamal 30, Bellingham 10, Saliba
+  7): invented numbers do appear in first drafts, and never got through.
+  Saliba failed twice (the second time "among the fewest" at the 11th
+  percentile), so no report. Judge errors: Yamal's draft contradicted
+  itself mid-sentence about Olise's headed passes; Kimmich "a large amount
+  of his passing moves the ball up the pitch" -- a rank read as a share
+  again, in new words, now a pattern too (it matches 3 phrases in all the
+  samples, all judge-flagged; "most of his touches" is left alone, touch
+  shares being real shares). OVERREACH didn't fire in round 4.
+- Judge errors per judged report: 1.17, 0.8, 1.0, 0.4 over the four
+  rounds; publishable 1, 2, 2, 3 of 6. On the twelve held-out players
+  (rounds 3-4), 5 publishable. Small samples: one report flips a round.
+- Rounds kept in data/processed/reports_sample_v{1,2,3}.json (round 4 is
+  in reports.json) and logs/reports_sample_v{1,2,3,4}.log.
+
 ## Known rough edges / next steps
 
 1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
@@ -582,6 +691,8 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
    structured profile, with an automated faithfulness check (every number
    verified against the data in code, unsupported claims judged); pass
    rate and cost tracked. Optional: plain-English search via tool calls.
+   Built 3 Oct 2026 (see "Scouting reports"); next: a sample for the eye
+   test, then the batch and the player page.
 9. Action values (xT, VAEP via socceraction) from the raw events: a second
    axis beside style, with time-based splits and calibration.
 10. A write-up: does a similarity engine measure the player or his team?

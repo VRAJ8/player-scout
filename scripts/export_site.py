@@ -9,9 +9,11 @@ server. This writes the style vectors, percentiles and summaries it searches,
 each player's place on the style map, and his touch map over the same
 window (touches.json, loaded by player pages only), the same index on each
 player's last 38 matches for the season view (season/*.json), each completed season's
-profile (seasons.json, scout/seasons.py, player pages too), and the transfer
-test's summary (travel.json, scout/travel.py). Derived numbers only. The
-files are gitignored -- `vercel deploy` uploads them from here.
+profile (seasons.json, scout/seasons.py, player pages too), the transfer
+test's summary (travel.json, scout/travel.py), and the scouting reports
+that passed their checks (reports.json, scripts/scouting_reports.py).
+Derived numbers only. The files are gitignored -- `vercel deploy` uploads
+them from here.
 
 --parity also writes web/.parity/expected.json (scout.search's answers for
 every player, with and without filters); `npm run test:parity --prefix web`
@@ -34,7 +36,7 @@ from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, SEASON_MINUTES, SEASON_N, 
 from scout.config import DATA_PROCESSED
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
-from scout import seasons, travel
+from scout import reports, seasons, travel
 from scout.site_export import bundle, expected, touches
 from scout.touchmap import window_grids
 
@@ -91,6 +93,10 @@ def main() -> None:
     done = [s for s in travel.SEASONS if (DATA_PROCESSED / f"player_matches_{s}.parquet").exists()]
     if done:
         data["seasons"] = seasons.site_seasons([p["player_id"] for p in data["players"]], done)
+    # Scouting reports that passed their checks (scripts/scouting_reports.py).
+    store = DATA_PROCESSED / "reports.json"
+    if store.exists():
+        data["reports"] = reports.site_reports(json.loads(store.read_text()))
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, doc in data.items():
