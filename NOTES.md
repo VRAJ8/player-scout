@@ -627,6 +627,17 @@ numbers, and checked against them before anything is published.
   (rounds 3-4), 5 publishable. Small samples: one report flips a round.
 - Rounds kept in data/processed/reports_sample_v{1,2,3}.json (round 4 is
   in reports.json) and logs/reports_sample_v{1,2,3,4}.log.
+- On the site (4 Oct 2026): a "Scouting report" panel under the player's
+  name (`web/src/components/Report.tsx`, data via `web/src/data/reports.ts`)
+  -- headline and style, the rest behind "Read the full report" (stands
+  out, does little, plays like with links to their pages, level, trend,
+  set pieces, caveat). Labelled "Written by an AI model from this page's
+  numbers (his last 15 matches) and checked against them", with the date
+  written and the last match. Only published reports are exported; a
+  player without one shows no panel. 7 so far (Rice, Pedri, Saka, Wirtz,
+  Bellingham, Gvardiol, Mbappé), 24 kB. `reports.json` is one file loaded
+  by player pages; at full coverage (~2.5 kB a report, ~4.7 MB) it should
+  be split, e.g. by player_id into buckets.
 
 ## Known rough edges / next steps
 
@@ -783,7 +794,9 @@ position), `vectors.json` (one weighted style vector per player-role row),
 (each completed season's profile per player from `scout/seasons.py`, 519 kB,
 player pages only, compact rows decoded in `web/src/data/seasons.ts`), and
 `travel.json` (the transfer test's summary from `scout/travel.py` over the
-completed seasons in `travel.SEASONS`, ~2 kB, loaded by the landing page). The style map is t-SNE on the raw features standardized across
+completed seasons in `travel.SEASONS`, ~2 kB, loaded by the landing page),
+and `reports.json` (the scouting reports that passed their checks, player
+pages only; see "Scouting reports"). The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
 own scale -- so roles form regions and hybrids sit between them. It lays
 itself out from attack to defence along x (strikers -0.80, centre-backs
