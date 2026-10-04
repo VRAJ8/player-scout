@@ -6,6 +6,7 @@
     python scripts/scouting_reports.py --all                          # who needs a report, and what it would cost
     python scripts/scouting_reports.py --all --limit 50               # write the 50 most-played of those, one by one
     python scripts/scouting_reports.py --all --retry --limit 50       # only the unpublished, rewritten with their problems
+    python scripts/scouting_reports.py --all --limit 50 --jobs 3      # three at a time (each its own claude -p call)
     python scripts/scouting_reports.py --all --submit                 # or send them all as one API batch, half price
     python scripts/scouting_reports.py --judge --submit               # send the checked ones to be judged
     python scripts/scouting_reports.py --collect [--wait]             # fetch a batch's results and check them
@@ -30,6 +31,7 @@ written from. A report stands until what it rests on changes
 """
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
 import os
 import subprocess
@@ -380,6 +382,8 @@ def main() -> None:
     ap.add_argument("--collect", action="store_true", help="fetch the batch that is out")
     ap.add_argument("--wait", action="store_true", help="with --collect: wait until the batch ends")
     ap.add_argument("--limit", type=int, help="with --all: write this many now, most-played first")
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="with --limit: write this many at once (each a separate claude -p or API call)")
     ap.add_argument("--retry", action="store_true",
                     help="with --all: only reports that aren't published, rewritten with their problems")
     ap.add_argument("--via", choices=["cli", "api"], default="cli",
@@ -414,12 +418,18 @@ def main() -> None:
             minutes = ctx.index.players.set_index("player_id")["minutes"]
             first = sorted(todo, key=lambda pid: -minutes[pid])[:args.limit]
             sender = Cli() if args.via == "cli" else Api()
-            for pid in first:
-                f, feedback = todo[pid]
-                rounds = store[str(pid)].get("rounds", 1) + 1 if feedback else 1
-                store[str(pid)] = write_now(sender, f, args.model, feedback, rounds)
-                write(STORE, store)
-                show(store[str(pid)])
+            # The calls wait on the network, so threads overlap them; only this
+            # thread touches the store, saving it as each report lands.
+            with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+                jobs = {}
+                for pid in first:
+                    f, feedback = todo[pid]
+                    rounds = store[str(pid)].get("rounds", 1) + 1 if feedback else 1
+                    jobs[pool.submit(write_now, sender, f, args.model, feedback, rounds)] = pid
+                for done in as_completed(jobs):
+                    store[str(jobs[done])] = done.result()
+                    write(STORE, store)
+                    show(store[str(jobs[done])])
             return
         if args.submit:
             rounds = {pid: (store[str(pid)].get("rounds", 1) + 1 if fb else 1) for pid, (_, fb) in todo.items()}

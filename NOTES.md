@@ -641,7 +641,10 @@ numbers, and checked against them before anything is published.
   patterns match only real overreach (one false alarm, a set-pieces
   section naming set pieces, now exempt). A report the judge fails now
   gets a second round, rewritten with the judge's errors attached
-  (`ROUNDS`, `--all --retry`), where before it was simply dropped. The key
+  (`ROUNDS`, `--all --retry`), where before it was simply dropped.
+  `--jobs N` writes N at once (threads over separate `claude -p` or API
+  calls; one thread saves the store as each lands): the 28-report second
+  round runs at 3 (~45 s a player one at a time). The key
   no longer includes the instructions' version, so a published report
   stays published when they improve; the old key had the batch rewrite
   van Dijk and Bruno, unpublished both times.
