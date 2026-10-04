@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from scout.features_events import FEATURE_SPEC, bucket_map
-from scout.similarity import ScoutIndex
+from scout.similarity import FOCUS_FACTOR, ScoutIndex
 
 # --set-pieces and --level filter a player's closest, never the whole role:
 # filtering the role fills the list with players who share nothing else with
@@ -61,25 +61,32 @@ def xgi(df: pd.DataFrame | pd.Series):
     return df["npxg90"] + df["xa90"]
 
 
+def focus_text(focus: str) -> str:
+    return f"focused on {BUCKET_LABELS[focus].lower()}, which counts {FOCUS_FACTOR:g}x"
+
+
 def search(index: ScoutIndex, player: str | int, n: int = 10, *,
            max_age: int | None = None, set_pieces: int | None = None,
-           level: int | None = None) -> Search:
+           level: int | None = None, focus: str | None = None) -> Search:
     """The n players who play most like `player`, optionally filtered.
 
-    set_pieces: keep those whose set-piece chance rate is at or above this
-    percentile among takers. level: keep those producing at least this % of
-    his npxG + xA per 90. Both filter his POOL closest, with their rank.
+    focus: a trait group (a FEATURE_SPEC bucket) to count FOCUS_FACTOR times
+    -- the scout's brief: "another Trent" for his passing. set_pieces: keep
+    those whose set-piece chance rate is at or above this percentile among
+    takers. level: keep those producing at least this % of his npxG + xA per
+    90. Both filter his POOL closest, with their rank.
     """
     me = index.lookup(player)
+    focused = [focus_text(focus)] if focus else []
     if set_pieces is None and level is None:
-        results = index.find(player, n=n, max_age=max_age)
+        results = index.find(player, n=n, max_age=max_age, focus=focus)
         reason = (None if not results.empty else
                   f"No one else in his role ({me['role']}) clears the minutes and starts floors.")
-        return Search(me, results, empty_reason=reason)
+        return Search(me, results, filters=focused, empty_reason=reason)
 
-    pool = index.find(player, n=POOL, max_age=max_age)
+    pool = index.find(player, n=POOL, max_age=max_age, focus=focus)
     pool.insert(0, "rank", range(1, len(pool) + 1))
-    keep, filters, bar = pd.Series(True, index=pool.index), [], None
+    keep, filters, bar = pd.Series(True, index=pool.index), list(focused), None
     if set_pieces is not None:
         keep &= pool["sp_pct"] >= set_pieces
         filters.append(f"set-piece takers at or above the {set_pieces}th percentile")

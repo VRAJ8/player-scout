@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { FOCUSES } from '../data/focus'
 import { profile, useEngine, type Bucket } from '../data/hooks'
-import type { Filters as F, Hit, PlayerRec, SearchResult } from '../engine/engine'
+import type { Engine, Filters as F, Hit, PlayerRec, SearchResult } from '../engine/engine'
 import { dash, league, num, ordinal, ROLE_NAMES } from '../format'
 import { Bar, Counter } from './fx'
 import { EASE } from './ease'
@@ -90,12 +91,30 @@ export function StyleRadar({ a, b }: { a: PlayerRec; b?: PlayerRec }) {
   )
 }
 
-export type FilterState = Required<Pick<F, 'maxAge' | 'setPieces' | 'level'>> & { n: number }
+export type Timeframe = 'form' | 'season'
+export type FilterState = Required<Pick<F, 'maxAge' | 'setPieces' | 'level' | 'focus'>> & { n: number; tf: Timeframe }
 
 export function Filters({ value, onChange }: { value: FilterState; onChange: (f: FilterState) => void }) {
   const set = (patch: Partial<FilterState>) => onChange({ ...value, ...patch })
   return (
     <div className="filters" role="group" aria-label="Filters">
+      <div className="segmented" role="group" aria-label="Timeframe"
+        title="Form: his last 15 matches, how he plays now. Season: his last 38, steadier through a dip in form.">
+        {([['form', 'Form', 'last 15'], ['season', 'Season', 'last 38']] as const).map(([key, label, sub]) => (
+          <button key={key} type="button" aria-pressed={value.tf === key} className={value.tf === key ? 'on' : ''}
+            onClick={() => set({ tf: key })}>
+            {label} <span className="faint">· {sub}</span>
+          </button>
+        ))}
+      </div>
+      <label className={`filter ${value.focus ? 'focused' : ''}`}
+        title="The brief: count one trait group three times over -- another Trent for his passing, another Kane for his goals.">
+        <span>Focus</span>
+        <select value={value.focus ?? ''} onChange={(e) => set({ focus: e.target.value || null })}>
+          <option value="">Overall</option>
+          {FOCUSES.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+        </select>
+      </label>
       <label className="filter">
         <span>Show</span>
         <select value={value.n} onChange={(e) => set({ n: Number(e.target.value) })}>
@@ -140,17 +159,21 @@ function Toggle(props: { label: string; hint: string; on: boolean; onToggle: (on
   )
 }
 
-export function Results({ data, roles, selected, onCompare }: {
+export function Results({ data, roles, selected, onCompare, focus, window = 15 }: {
   data: SearchResult; roles: string[]; selected: number | null; onCompare: (h: Hit) => void
+  focus?: string | null; window?: number
 }) {
-  const filtered = data.filters.length > 0
+  // the focus applies to the whole search; the other filters to his 30 closest
+  const poolFilters = focus ? data.filters.slice(1) : data.filters
+  const filtered = poolFilters.length > 0
+  const focusLabel = FOCUSES.find((f) => f.key === focus)?.label
   return (
     <section className="panel results" aria-label="Similar players">
       <header>
         <h2>Plays most like {data.player.player}</h2>
         <p className="muted small">
-          Style over the last 15 matches, within his role.
-          {filtered && ` Of his 30 closest: ${data.filters.join(' and ')}.`}
+          Style over the last {window} matches, within his role{focusLabel ? `, focused on ${focusLabel.toLowerCase()} (it counts 3x)` : ''}.
+          {filtered && ` Of his 30 closest: ${poolFilters.join(' and ')}.`}
         </p>
         {roles.length > 1 && (
           <p className="muted small">
@@ -208,8 +231,11 @@ export function Results({ data, roles, selected, onCompare }: {
   )
 }
 
-export function CompareDrawer({ a, b, onClose }: { a: PlayerRec; b: PlayerRec; onClose: () => void }) {
-  const engine = useEngine()!
+export function CompareDrawer({ a, b, onClose, engine: given }: {
+  a: PlayerRec; b: PlayerRec; onClose: () => void; engine?: Engine
+}) {
+  const fallback = useEngine()!
+  const engine = given ?? fallback
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()

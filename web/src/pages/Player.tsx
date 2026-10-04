@@ -4,10 +4,12 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { Reveal, SplitWords } from '../components/fx'
 import { EASE } from '../components/ease'
 import { CompareDrawer, Filters, Profile, Results, StyleRadar, Tiles, type FilterState } from '../components/player'
+import { FOCUSES } from '../data/focus'
 import { SearchBox } from '../components/SearchBox'
 import { SeasonBySeason } from '../components/Seasons'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
+import { useSeasonEngine } from '../data/season'
 import { useTitle } from '../components/title'
 import { PlayerHeatmap } from '../components/viz/Heatmap'
 import { NeighbourWeb } from '../components/viz/NeighbourWeb'
@@ -21,11 +23,14 @@ export default function Player() {
   const engine = useEngine()
   const data = useData()
   const playerId = int(id ?? null)
+  const focusParam = params.get('focus')
   const filters: FilterState = {
     n: int(params.get('n')) ?? 10,
     maxAge: int(params.get('age')),
     setPieces: int(params.get('sp')),
     level: int(params.get('level')),
+    focus: FOCUSES.some((f) => f.key === focusParam) ? focusParam : null,
+    tf: params.get('tf') === 'season' ? 'season' : 'form',
   }
   const vs = int(params.get('vs'))
 
@@ -34,6 +39,8 @@ export default function Player() {
     const put = (k: string, v: number | null, dflt?: number) =>
       v == null || v === dflt ? next.delete(k) : next.set(k, String(v))
     put('n', f.n, 10); put('age', f.maxAge); put('sp', f.setPieces); put('level', f.level)
+    if (f.focus) next.set('focus', f.focus); else next.delete('focus')
+    if (f.tf === 'season') next.set('tf', 'season'); else next.delete('tf')
     setParams(next, { replace: true, preventScrollReset: true })
   }
   const setVs = useCallback((v: number | null) => {
@@ -45,13 +52,24 @@ export default function Player() {
     }, { preventScrollReset: true })
   }, [setParams])
 
-  const player = engine && playerId != null ? engine.players.get(playerId) ?? null : null
+  // The season view: its own engine, fetched the first time it's asked for.
+  const season = useSeasonEngine(filters.tf === 'season')
+  const inSeason = season.status === 'ready' && playerId != null && season.engine.players.has(playerId)
+  const active = filters.tf === 'season' && inSeason && season.status === 'ready' ? season.engine : engine
+  const window = active === engine ? 15 : 38
+  const formPlayer = engine && playerId != null ? engine.players.get(playerId) ?? null : null
+  const player = active && playerId != null ? active.players.get(playerId) ?? formPlayer : null
   const result = useMemo(
-    () => (engine && player ? engine.search(player.player_id, filters.n, filters) : null),
+    () => (active && player ? active.search(player.player_id, filters.n, filters) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [engine, player, filters.n, filters.maxAge, filters.setPieces, filters.level],
+    [active, player, filters.n, filters.maxAge, filters.setPieces, filters.level, filters.focus],
   )
-  const other = engine && vs != null ? engine.players.get(vs) ?? null : null
+  const other = active && vs != null ? active.players.get(vs) ?? null : null
+  const seasonNote = filters.tf !== 'season' ? null
+    : season.status === 'loading' ? 'Loading the season view…'
+    : season.status === 'error' ? 'The season view didn’t load; showing form.'
+    : !inSeason ? 'Not enough of his last 38 matches for a season view (900+ minutes and 10+ starts); showing form.'
+    : null
   useTitle(player ? (other ? `${player.player} vs ${other.player}` : `Players like ${player.player}`) : null)
 
   if (data.status === 'error') return <Page><div className="wrap"><p className="error">{data.error}</p></div></Page>
@@ -80,7 +98,7 @@ export default function Player() {
             {player.team} · {league(player.league)} · {ROLE_NAMES[player.role] ?? player.role}
             {player.roles.length > 1 && <span className="also"> · also {player.roles.slice(1).join(', ')}</span>}
             {player.age != null && ` · ${player.age}`}
-            <span className="faint"> · {player.minutes?.toLocaleString()} min in his last {player.matches_in_window} matches</span>
+            <span className="faint"> · {player.minutes?.toLocaleString()} min in his last {player.matches_in_window} matches{active !== engine ? ' (season view)' : ''}</span>
           </motion.p>
           <div className="player-search"><SearchBox compact placeholder="Scout someone else" /></div>
         </header>
@@ -89,7 +107,7 @@ export default function Player() {
           <aside className="player-side">
             <Reveal className="panel">
               <Tiles p={player} />
-              <h3 className="section-title">Style shape <span className="small">percentile within {player.role}</span></h3>
+              <h3 className="section-title">Style shape <span className="small">percentile within {player.role}, last {window} matches</span></h3>
               <StyleRadar a={player} key={player.player_id} />
               <h3 className="section-title">Trait by trait <span className="small">open a group for its parts</span></h3>
               <Profile p={player} key={`p${player.player_id}`} />
@@ -98,7 +116,9 @@ export default function Player() {
           <div className="player-main">
             <Reveal delay={0.05}><Filters value={filters} onChange={setFilters} /></Reveal>
             <Reveal delay={0.1}>
-              <Results data={result} roles={player.roles} selected={vs} onCompare={(h) => setVs(h.player_id)} />
+              {seasonNote && <p className="note season-note" role="status">{seasonNote}</p>}
+              <Results data={result} roles={player.roles} selected={vs} onCompare={(h) => setVs(h.player_id)}
+                focus={filters.focus} window={window} />
             </Reveal>
           </div>
         </div>
@@ -109,7 +129,7 @@ export default function Player() {
               <p className="eyebrow">On the pitch</p>
               <h2 className="viz-title">Where he plays</h2>
               <p className="muted small">
-                Every touch in his last 15 matches, the same ones his style is built from. He attacks to the right.
+                Every touch in his last 15 matches{active === engine ? ', the same ones his style is built from' : ' (the season view’s list is built on his last 38)'}. He attacks to the right.
               </p>
             </header>
             <PlayerHeatmap id={player.player_id} name={player.player} key={player.player_id} />
@@ -123,8 +143,8 @@ export default function Player() {
                 <Link to={`/universe?p=${player.player_id}`} className="viz-link">See them on the map →</Link>
               </p>
             </header>
-            {engine && result.results.length > 0
-              ? <NeighbourWeb engine={engine} player={player} hits={result.results} />
+            {active && result.results.length > 0
+              ? <NeighbourWeb engine={active} player={player} hits={result.results} />
               : <p className="muted small">{result.emptyReason ?? 'No matches to draw.'}</p>}
           </Reveal>
         </section>
@@ -138,7 +158,7 @@ export default function Player() {
         </Reveal>
       </div>
       <AnimatePresence>
-        {other && <CompareDrawer key={other.player_id} a={player} b={other} onClose={() => setVs(null)} />}
+        {other && active && <CompareDrawer key={other.player_id} a={player} b={other} engine={active} onClose={() => setVs(null)} />}
       </AnimatePresence>
     </Page>
   )

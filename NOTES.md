@@ -139,6 +139,7 @@ python scripts/scout.py "Rodri" --explain "Zubimendi"
 python scripts/scout.py "Pedri" --min-minutes 450
 python scripts/scout.py "Declan Rice" --set-pieces      # of his 30 closest, top-30% deliverers
 python scripts/scout.py "Harry Kane" --level            # of his 30 closest, 80%+ of his npxG+xA
+python scripts/scout.py "Trent Alexander-Arnold" --focus passing_volume   # the brief: his passing counts 3x
 ```
 
 Long runs (a backfill): every league, three at a time, detached:
@@ -413,6 +414,28 @@ Today's engine meets 21 of 30 (warn below 19). The misses come in two kinds:
   player's defining traits more is the next engine idea, judged by this
   panel, the side-by-side eye test and the transfer test together.
 
+Tried next (2 Oct 2026), and every global change lost to today's engine:
+weighting each search by the searched player's strengths (5 versions,
+10-19 of 30: Porro rose to #7-10 for Trent, but boosting a complete
+player's every strength cost van Dijk Rüdiger, #5 -> #33); role priorities
+set by football judgement -- shooting 2.5x for strikers, defending and
+aerial 2x for centre-backs, and so on (16 of 30, and worse on the transfer
+test: movers 37.8% -> 31.8%, stayers 57.3% -> 50.1%; Kane's list became all
+finishers and lost Griezmann and Álvarez); blending each 15-match profile
+with the 38-match one (19 of 30). No fixed weighting is right for every
+search, because what defines a player depends on the question a scout
+asks: Trent's passing, or the whole player. Lewandowski is form, not
+weighting: in his last 15 (892 minutes, at 38) his shots sit at the 48th
+percentile and his box touches the 33rd.
+
+So the default stays, and the scout asks the question (see "Web app"):
+a focus (one trait group counts 3x, both sides of the cosine) and a
+timeframe (form, the last 15 matches; season, the last 38). Against the
+panel's calls: Saka #16 for Olise (season), Lewandowski #7 for Kane (season
++ goal threat), Gabriel #7 for van Dijk (season), Tchouaméni #9 for Rice
+(season), Gyökeres #49 for Haaland (season), Porro #11 for Trent (passing).
+Still out of reach anywhere: Saliba for van Dijk, Caicedo for Rice.
+
 ## Learned embeddings (2 Oct 2026)
 
 Can a learned vector measure the player better than the hand-built one --
@@ -572,7 +595,16 @@ Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). A player page
 shows his trait groups as a radar, where he touches the ball (heatmap with
 shares by third and lane), and his list as a web (`web/src/components/viz/`);
 the comparison drawer overlays both players on the radar and puts their
-heatmaps side by side. Below them, season by season
+heatmaps side by side. Two choices sit in the filter bar, both in the URL
+(`?focus=&tf=season`): a focus (Passing, Progression, Creation, Goal threat,
+Carrying, Defending, Aerial -- that trait group counts 3x, `FOCUS_FACTOR`,
+on both sides of the cosine; ScoutIndex.find does it by brute force,
+engine.ts by `scaledCosine`), and a timeframe -- Form, the last 15 matches,
+or Season, the last 38 with 900+ minutes and 10+ starts (`season/*.json`,
+fetched the first time someone switches; 1,522 players). In season view the
+list, radar, trait bars and comparison all use the season index; the
+heatmap stays on the last 15 and says so; a player below the season floors
+keeps form with a note. Below them, season by season
 (`web/src/components/Seasons.tsx`): a column per completed season, each
 built on that season alone (`scout/seasons.py`: every league match, 900+
 minutes and 10+ starts to be profiled, ranked against that season's
@@ -669,8 +701,11 @@ exactly as Python does:
   `web/tests/fixtures/touches.json` (a touch map with cells in known places)
   for the heatmap decoder's test.
 - Real data, locally: `python scripts/export_site.py --parity && npm run
-  test:parity --prefix web` -- all 1,852 players x 5 filter settings, 9,260
-  answers, identical. Getting there found two export bugs: role weights
+  test:parity --prefix web` -- every player x 8 settings (three of them
+  focused), on both views: 14,920 answers for the 15-match index and 12,176
+  for the season view, identical (1 Oct 2026; first run 9,260 answers on
+  1,852 players x 5 settings). With --parity the export takes ~3 min:
+  Python answers every focused query by brute force. Getting there found two export bugs: role weights
   rounded to 6 dp broke an exact 17.5/12.5 slot tie differently than Python,
   and 6-dp vectors swapped two players 6e-8 apart. Weights go out at full
   precision, vectors at 9 dp.

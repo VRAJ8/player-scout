@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scout.pipeline_events import build_index
 from scout.quality import DataQualityError
-from scout.search import POOL, search
+from scout.search import BUCKET_LABELS, POOL, search
 
 SP_KEY = ("\nnpxg90 / xa90: non-penalty xG and open-play xA per 90 (Understat), "
           "shown for level; similarity is style\n"
@@ -50,6 +50,9 @@ def main() -> None:
     ap.add_argument("--level", type=int, nargs="?", const=80, metavar="PCT",
                     help=f"of the {POOL} most similar players, only those producing at "
                          "least PCT%% of his npxG + open-play xA per 90 (default 80)")
+    ap.add_argument("--focus", choices=sorted(BUCKET_LABELS),
+                    help="a trait group to count 3x: the brief, e.g. passing_volume for "
+                         "another Trent's passing, shooting for another Kane's goals")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
@@ -67,8 +70,10 @@ def main() -> None:
             "to finish — the combined file is only written at the end."
         )
     found = search(index, args.player, n=args.n, max_age=args.max_age,
-                   set_pieces=args.set_pieces, level=args.level)
-    only = f"; of his {POOL} closest, " + " and ".join(found.filters) if found.filters else ""
+                   set_pieces=args.set_pieces, level=args.level, focus=args.focus)
+    pool_filters = found.filters[1:] if args.focus else found.filters
+    only = (f"; {found.filters[0]}" if args.focus else "") + \
+        (f"; of his {POOL} closest, " + " and ".join(pool_filters) if pool_filters else "")
 
     pd.set_option("display.width", 170)
     print(f"\nMost similar to {args.player}   (last {args.last_n} matches{only})\n")

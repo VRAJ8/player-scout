@@ -41,8 +41,11 @@ inverted wingers who create. It works that out from the events.
   their style shapes overlaid and their touch maps side by side.
 - **A public site that searches in your browser.** The index is exported as
   static data and a TypeScript port of the search runs client-side, checked
-  against Python on all 9,325 answers (1,865 players × 5 filter settings).
-  Every player on one style map; player pages with a radar, a touch heatmap,
+  against Python on every answer (1,865 players × 8 settings, 14,920
+  answers, plus the season view's 12,176). Searches take a brief: a focus
+  (passing, goal threat, defending...) and a timeframe (form over 15
+  matches, or the season over 38). Every player on one style map; player
+  pages with a radar, a touch heatmap,
   his matches as a web and his style season by season since 2023/24; and a
   scroll-told story of how it works.
 - **A command-line tool**, and a FastAPI app for local use that picks up new
@@ -194,6 +197,7 @@ python scripts/ingest_understat.py --season 2627   # then xG/xA for the same mat
 python scripts/scout.py "Michael Olise"
 python scripts/scout.py "Declan Rice" --set-pieces         # ...who also deliver
 python scripts/scout.py "Harry Kane" --level               # ...at his output level
+python scripts/scout.py "Harry Kane" --focus shooting      # ...whose goal threat is like his
 python scripts/scout.py "Rodri" --explain "Casemiro"       # trait by trait
 
 # the site: export the index as static data, then run it (no server needed)

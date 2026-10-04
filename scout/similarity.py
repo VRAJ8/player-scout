@@ -11,6 +11,13 @@ import numpy as np
 import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
+from scout.features_events import bucket_map
+
+# A focused search counts one trait group this many times over, for the
+# searched player and every candidate alike: "another Trent" for his passing,
+# "another Kane" for his goals. Unfocused, every group counts the same.
+FOCUS_FACTOR = 3.0
+
 
 class ScoutIndex:
     def __init__(self, frame: pd.DataFrame, feature_cols: list[str] | None = None):
@@ -63,7 +70,16 @@ class ScoutIndex:
         mine = self.frame[self.frame["player_id"] == row["player_id"]]
         return mine.sort_values("is_primary", ascending=False)
 
-    def find(self, player: str | int, n: int = 10, **filters) -> pd.DataFrame:
+    def focus_scale(self, focus: str) -> np.ndarray:
+        """Per-feature multipliers for a focus on one trait group."""
+        buckets = bucket_map()
+        if focus not in set(buckets.values()):
+            raise ValueError(f"unknown focus {focus!r}: one of {sorted(set(buckets.values()))}")
+        return np.array([FOCUS_FACTOR if buckets.get(c) == focus else 1.0
+                         for c in self.feature_cols])
+
+    def find(self, player: str | int, n: int = 10, focus: str | None = None,
+             **filters) -> pd.DataFrame:
         """Return the n most similar players to `player`.
 
         A player in more than one role is searched in each, and each role
@@ -90,12 +106,22 @@ class ScoutIndex:
             group_idx = self._index_by_group[group]
             vec = r[self.feature_cols].to_numpy(dtype=float).reshape(1, -1)
             k = min(len(group_idx), max(n * 6, 60))  # over-fetch, then filter
-            dist, idx = self._models[group].kneighbors(vec, n_neighbors=k)
-            hits = self.frame.loc[group_idx[idx[0]]].copy()
+            if focus is None:
+                dist, idx = self._models[group].kneighbors(vec, n_neighbors=k)
+                order, sims = idx[0], 1 - dist[0]
+            else:
+                # the focused group counts FOCUS_FACTOR times, on both sides
+                scale = self.focus_scale(focus)
+                X = self.frame.loc[group_idx, self.feature_cols].to_numpy(dtype=float) * scale
+                q = vec[0] * scale
+                cos = X @ q / (np.linalg.norm(X, axis=1) * np.linalg.norm(q))
+                order = np.argsort(-cos, kind="stable")[:k]
+                sims = cos[order]
+            hits = self.frame.loc[group_idx[order]].copy()
             # The frame's attrs hold a DataFrame; concat compares attrs and
             # can't compare DataFrames. Results don't need them.
             hits.attrs = {}
-            hits["similarity"] = 1 - dist[0]
+            hits["similarity"] = sims
             hits["as"] = group
             hits = _filter(hits[hits[key] != row[key]], row, filters)
             per_role.append(hits.sort_values("similarity", ascending=False, kind="stable"))

@@ -7,7 +7,8 @@
 The deployed site searches in the browser (web/src/engine), so it needs no
 server. This writes the style vectors, percentiles and summaries it searches,
 each player's place on the style map, and his touch map over the same
-window (touches.json, loaded by player pages only), each completed season's
+window (touches.json, loaded by player pages only), the same index on each
+player's last 38 matches for the season view (season/*.json), each completed season's
 profile (seasons.json, scout/seasons.py, player pages too), and the transfer
 test's summary (travel.json, scout/travel.py). Derived numbers only. The
 files are gitignored -- `vercel deploy` uploads them from here.
@@ -29,7 +30,7 @@ import numpy as np
 import pandas as pd
 from sklearn.manifold import TSNE
 
-from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, load
+from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, SEASON_MINUTES, SEASON_N, SEASON_STARTS, load
 from scout.config import DATA_PROCESSED
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
@@ -75,8 +76,8 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
 
     t = time.time()
-    index, meta = load()
     matches = load_matches(None)
+    index, meta = load(matches=matches)
     players = build(matches, last_n=LAST_N, min_minutes=MIN_MINUTES, min_starts=MIN_STARTS)
     data = bundle(index, meta, universe(players))
     data["touches"] = touches(window_grids(matches, LAST_N, [p["player_id"] for p in data["players"]]))
@@ -99,13 +100,24 @@ def main() -> None:
     print(f"{len(data['players'])} players, {len(data['vectors'])} style vectors "
           f"in {time.time() - t:.0f}s")
 
+    # The season view: the same index on each player's last 38 matches, loaded
+    # by player pages only when someone switches timeframe. No map, no touches.
+    season_index, season_meta = load(SEASON_N, SEASON_MINUTES, SEASON_STARTS, matches=matches)
+    season = bundle(season_index, season_meta)
+    (OUT / "season").mkdir(exist_ok=True)
+    for name in ("meta", "players", "vectors"):
+        path = OUT / "season" / f"{name}.json"
+        path.write_text(json.dumps(season[name], ensure_ascii=False, separators=(",", ":")))
+        print(f"{path.relative_to(WEB.parent)}: {path.stat().st_size / 1e3:.0f} kB")
+    print(f"season view: {len(season['players'])} players over their last {SEASON_N} matches")
+
     if args.parity:
-        ids = [p["player_id"] for p in data["players"]]
-        exp = expected(index, ids)
-        path = WEB / ".parity" / "expected.json"
-        path.parent.mkdir(exist_ok=True)
-        path.write_text(json.dumps(exp, ensure_ascii=False))
-        print(f"{path.relative_to(WEB.parent)}: {len(exp)} expected answers")
+        for name, ix, doc in (("expected", index, data), ("expected_season", season_index, season)):
+            exp = expected(ix, [p["player_id"] for p in doc["players"]])
+            path = WEB / ".parity" / f"{name}.json"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps(exp, ensure_ascii=False))
+            print(f"{path.relative_to(WEB.parent)}: {len(exp)} expected answers")
 
 
 if __name__ == "__main__":
