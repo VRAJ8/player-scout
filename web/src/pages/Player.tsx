@@ -7,6 +7,7 @@ import { CompareDrawer, Filters, Profile, Results, StyleRadar, Tiles, type Filte
 import { FOCUSES } from '../data/focus'
 import { SearchBox } from '../components/SearchBox'
 import { SeasonBySeason } from '../components/Seasons'
+import { ScoutingReport } from '../components/Report'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
 import { useSeasonEngine } from '../data/season'
@@ -102,6 +103,8 @@ export default function Player() {
           </motion.p>
           <div className="player-search"><SearchBox compact placeholder="Scout someone else" /></div>
         </header>
+
+        <ScoutingReport id={player.player_id} key={`r${player.player_id}`} />
 
         <div className="player-grid">
           <aside className="player-side">

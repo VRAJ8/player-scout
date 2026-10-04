@@ -479,6 +479,32 @@ button.profile-row:hover { background: var(--accent-soft); }
 .viz-link:hover { text-decoration: underline; }
 .viz-panel > .web { margin: auto 0; }
 
+/* --- scouting report (player page) ------------------------------------------- */
+.report-panel { margin-bottom: 20px; display: grid; gap: 12px; }
+.report-headline { font-size: clamp(1.25rem, 2.2vw, 1.7rem); line-height: 1.25; max-width: 48ch; }
+.report-style { margin: 0; max-width: 75ch; color: var(--text); }
+.report-more { overflow: hidden; }
+.report-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.report-cols .section-title { margin: 18px 0 10px; }
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; color: var(--muted); }
+.report-label { color: var(--text); font-weight: 600; }
+.report-label.link { color: var(--accent); }
+.report-label.link:hover { text-decoration: underline; }
+.report-notes { margin: 20px 0 0; display: grid; gap: 10px; }
+.report-notes > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.report-notes dt { font-family: var(--display); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); padding-top: 2px; }
+.report-notes dd { margin: 0; color: var(--muted); max-width: 75ch; }
+.report-toggle {
+  justify-self: start; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border-hi);
+  background: none; color: var(--accent); font: 500 0.88rem var(--display); cursor: pointer;
+}
+.report-toggle:hover { border-color: var(--accent); background: var(--accent-soft); }
+.report-credit { margin: 0; }
+@media (max-width: 760px) {
+  .report-cols { grid-template-columns: minmax(0, 1fr); }
+  .report-notes > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+
 /* --- season by season (player page) ------------------------------------------ */
 .seasons-panel { margin-top: 20px; display: grid; gap: 14px; }
 .seasons-skeleton { height: 360px; }
