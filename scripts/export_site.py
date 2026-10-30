@@ -10,8 +10,10 @@ each player's place on the style map, and his touch map over the same
 window (touches.json, loaded by player pages only), the same index on each
 player's last 38 matches for the season view (season/*.json), each completed season's
 profile (seasons.json, scout/seasons.py, player pages too), the transfer
-test's summary (travel.json, scout/travel.py), and the scouting reports
-that passed their checks (reports.json, scripts/scouting_reports.py).
+test's summary (travel.json, scout/travel.py), the scouting reports
+that passed their checks (reports.json, scripts/scouting_reports.py), and
+each player's on-ball value over the season view's window (values.json,
+scout/values.py).
 Derived numbers only. The files are gitignored -- `vercel deploy` uploads
 them from here.
 
@@ -36,8 +38,8 @@ from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, SEASON_MINUTES, SEASON_N, 
 from scout.config import DATA_PROCESSED
 from scout.features_events import build, bucket_map, feature_columns
 from scout.pipeline_events import load_matches
-from scout import reports, seasons, travel
-from scout.site_export import bundle, expected, touches
+from scout import reports, seasons, travel, values
+from scout.site_export import bundle, expected, touches, values_doc
 from scout.touchmap import window_grids
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -116,6 +118,15 @@ def main() -> None:
         path.write_text(json.dumps(season[name], ensure_ascii=False, separators=(",", ":")))
         print(f"{path.relative_to(WEB.parent)}: {path.stat().st_size / 1e3:.0f} kB")
     print(f"season view: {len(season['players'])} players over their last {SEASON_N} matches")
+
+    # On-ball value: attacking VAEP per 90 over the same 38 matches, for the
+    # players the season view profiles -- steady enough over a season, not
+    # over 15 matches. Loaded by player pages, whichever view they show.
+    vals = values.window_values(matches, values.load(), SEASON_N, season_index.players[["player_id", "role"]])
+    path = OUT / "values.json"
+    path.write_text(json.dumps(values_doc(vals, SEASON_N, season_meta.get("latest_match")),
+                               ensure_ascii=False, separators=(",", ":")))
+    print(f"{path.relative_to(WEB.parent)}: {path.stat().st_size / 1e3:.0f} kB, {len(vals)} players valued")
 
     if args.parity:
         for name, ix, doc in (("expected", index, data), ("expected_season", season_index, season)):

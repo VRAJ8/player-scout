@@ -116,6 +116,20 @@ def touches(grids: dict[int, np.ndarray]) -> dict:
     return {"grid": [cols, rows], "players": out}
 
 
+def values_doc(vals: pd.DataFrame, last_n: int, through: str | None) -> dict:
+    """On-ball value (scout/values.window_values) for player pages:
+    {"window", "through", "parts", "medians": {role: per 90},
+     "players": {id: [role, minutes, percentile 0-100, per 90, [per 90 by part]]}}."""
+    from scout.values import PARTS
+
+    players = {
+        str(int(r.player_id)): [r.role, int(round(r.minutes)), int(round(100 * r.pct)), round(float(r.vaep90), 3),
+                                [round(float(getattr(r, p + "90")), 3) for p in PARTS]]
+        for r in vals.itertuples()}
+    medians = {role: round(float(m), 3) for role, m in vals.groupby("role")["vaep90"].median().items()}
+    return {"window": last_n, "through": through, "parts": list(PARTS), "medians": medians, "players": players}
+
+
 QUERIES = [{}, {"set_pieces": 70}, {"level": 80}, {"max_age": 23},
            {"set_pieces": 70, "level": 80},
            {"focus": "passing_volume"}, {"focus": "shooting"}, {"focus": "defending", "level": 80}]
