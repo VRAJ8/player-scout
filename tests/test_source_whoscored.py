@@ -68,3 +68,14 @@ def test_match_without_event_data_says_so(tmp_path):
     path.write_text("null")
     with pytest.raises(NoEventData, match="no event data for match 1741059"):
         load_match(path)
+
+
+def test_an_own_goal_is_not_a_shot_or_a_goal(tmp_path):
+    # WhoScored flags an own goal isShot and isGoal, credited to the defender
+    # who scored it: 133 in 2025/26 counted as his shots until 29 Oct 2026.
+    events = [ws_event(P3, 1, "Goal", x=96, y=50, shot=True, goal=True, quals=("OwnGoal", "RightFoot")),
+              ws_event(P1, 1, "SavedShot", x=88, y=50, shot=True)]
+    home = [ws_player(P1, "One", "FW"), ws_player(P3, "Three", "DC")]
+    agg = aggregate_match(*load_match(write_ws_match(tmp_path, events, home))).set_index("player_id")
+    assert (agg.loc[P3, "shots"], agg.loc[P3, "goals"]) == (0, 0)
+    assert agg.loc[P1, "shots"] == 1

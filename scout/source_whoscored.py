@@ -82,6 +82,8 @@ def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "q_throwin": "ThrowIn" in q,
                 "q_goalkick": "GoalKick" in q,
                 "q_directfk": "DirectFreekick" in q,
+                # WhoScored marks an own goal isShot and isGoal, by the defender who scored it
+                "q_owngoal": "OwnGoal" in q,
                 "q_head": "Head" in q or "HeadPass" in q,
                 "length": pd.to_numeric(q.get("Length"), errors="coerce"),
             }
@@ -192,8 +194,11 @@ def aggregate_match(events: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame
         "touches_mid_third": touch & ev["x"].between(DEF_THIRD, ATT_THIRD),
         "touches_att_third": touch & (ev["x"] > ATT_THIRD),
         "touches_in_box": touch & starts_in_box,
-        "shots": ev["is_shot"],
-        "goals": ev["is_goal"],
+        # Not an own goal: WhoScored flags one as a shot and a goal by the
+        # defender who put it in -- 133 in 2025/26, found by checking the
+        # action table (scout/actions.py) against these counts.
+        "shots": ev["is_shot"] & ~ev["q_owngoal"],
+        "goals": ev["is_goal"] & ~ev["q_owngoal"],
     }
 
     agg = pd.DataFrame({name: mask.astype(int) for name, mask in flags.items()})
