@@ -272,6 +272,15 @@ button.profile-row:hover { background: var(--accent-soft); }
 .profile-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-num { text-align: right; }
 
+.value { margin-top: 18px; }
+.value-row { padding-left: 0; padding-right: 0; }
+.value-line { margin: 4px 0 10px; font-size: 0.92rem; }
+.value-line strong { font-family: var(--display); font-size: 1.25rem; font-weight: 600; margin-right: 2px; }
+.value-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.86rem; }
+.value-parts li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.value-parts .neg { color: var(--muted); }
+.value-note { margin: 10px 0 0; line-height: 1.5; }
+
 .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 12px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); backdrop-filter: blur(12px); }
 .filter { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); }
 .filter select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-hi); background: var(--surface-hi); color: var(--text); }

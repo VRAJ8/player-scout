@@ -54,3 +54,12 @@ def understat_coverage(matches: Path, join: Path) -> dict[str, float]:
                using (game_id, player_id)
         group by rollup (m.league)""", str(matches), str(join))
     return {league: float(share) for league, share in rows}
+
+
+def matches_without_values(matches: Path, values: Path) -> int:
+    """Matches in a season's player-match file with no action values: the
+    values fell behind the matches."""
+    return _rows("""
+        select count(*) from (
+            select distinct game_id from read_parquet(?)
+            except select distinct game_id from read_parquet(?))""", str(matches), str(values))[0][0]

@@ -8,6 +8,7 @@ import { FOCUSES } from '../data/focus'
 import { SearchBox } from '../components/SearchBox'
 import { SeasonBySeason } from '../components/Seasons'
 import { ScoutingReport } from '../components/Report'
+import { OnBallValue } from '../components/Value'
 import { HonourBadge } from '../components/Honour'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
@@ -112,6 +113,7 @@ export default function Player() {
           <aside className="player-side">
             <Reveal className="panel">
               <Tiles p={player} />
+              <OnBallValue id={player.player_id} key={`v${player.player_id}`} />
               <h3 className="section-title">Style shape <span className="small">percentile within {player.role}, last {window} matches</span></h3>
               <StyleRadar a={player} key={player.player_id} />
               <h3 className="section-title">Trait by trait <span className="small">open a group for its parts</span></h3>

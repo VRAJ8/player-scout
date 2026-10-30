@@ -35,6 +35,13 @@ def test_a_player_twice_in_one_match_is_a_duplicate(tmp_path):
     assert checks.duplicate_player_matches(path) == 1
 
 
+def test_matches_without_values_are_counted(tmp_path):
+    path = _season(tmp_path, [match_row(1, 10), match_row(1, 11), match_row(2, 12)])
+    vals = tmp_path / "values.parquet"
+    pd.DataFrame({"game_id": [10, 10], "player_id": [1, 2], "vaep": [0.1, 0.2]}).to_parquet(vals)
+    assert checks.matches_without_values(path, vals) == 2
+
+
 def test_understat_coverage_is_the_share_of_minutes_joined(tmp_path):
     path = _season(tmp_path, [match_row(1, 1, minutes=90), match_row(2, 1, minutes=30)])
     join = tmp_path / "join.parquet"
@@ -65,16 +72,16 @@ def _selected(job_name):
 
 
 def test_refresh_stops_short_of_deploying():
-    assert _selected("refresh") == {"whoscored_events", "understat_xg", "site_data"}
+    assert _selected("refresh") == {"whoscored_events", "understat_xg", "action_values", "site_data"}
     assert _selected("deploy") == {"live_site"}
 
 
 def test_data_checks_block_and_the_warnings_do_not():
     specs = {spec.name: spec.blocking for a in (assets.whoscored_events, assets.understat_xg,
-                                                 assets.site_data, assets.live_site)
+                                                 assets.action_values, assets.site_data, assets.live_site)
              for spec in a.check_specs}
     assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
-                     "fresh": False, "covers_95pct_of_minutes": True,
+                     "fresh": False, "covers_95pct_of_minutes": True, "values_cover_every_match": True,
                      "browser_engine_matches_python": True, "matches_football_panel": False,
                      "serves_this_export": False}
 
@@ -107,6 +114,7 @@ def stubbed(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "latest_kickoff", lambda p: date.today())
     monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 0)
     monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.99})
+    monkeypatch.setattr(checks, "matches_without_values", lambda m, v: 0)
     return monkeypatch, ran
 
 
@@ -122,9 +130,11 @@ def test_a_clean_refresh_builds_every_asset(stubbed):
     _, ran = stubbed
     result, built = _refresh()
     assert result.success
-    assert built == {"whoscored_events", "understat_xg", "site_data"}
-    assert ran == [f"whoscored_{assets.current_season()}", f"understat_{assets.current_season()}",
-                   "site_data"]
+    season = assets.current_season()
+    assert built == {"whoscored_events", "understat_xg", "action_values", "site_data"}
+    assert ran[0] == f"whoscored_{season}" and ran[-1] == "site_data"
+    assert set(ran[1:-1]) == {f"understat_{season}", f"actions_{season}", f"values_{season}"}
+    assert ran.index(f"actions_{season}") < ran.index(f"values_{season}")
 
 
 def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
@@ -139,6 +149,14 @@ def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
 def test_thin_understat_coverage_stops_the_export(stubbed):
     monkeypatch, ran = stubbed
     monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.90})
+    result, built = _refresh()
+    assert not result.success
+    assert "site_data" not in built and "site_data" not in ran
+
+
+def test_values_behind_the_matches_stop_the_export(stubbed):
+    monkeypatch, ran = stubbed
+    monkeypatch.setattr(checks, "matches_without_values", lambda m, v: 2)
     result, built = _refresh()
     assert not result.success
     assert "site_data" not in built and "site_data" not in ran

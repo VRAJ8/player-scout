@@ -5,10 +5,10 @@
 """
 import dagster as dg
 
-from pipeline.assets import (deploy_job, live_site, refresh_job, site_data, understat_xg,
-                             whoscored_events)
+from pipeline.assets import (action_values, deploy_job, live_site, refresh_job, site_data,
+                             understat_xg, whoscored_events)
 
 defs = dg.Definitions(
-    assets=[whoscored_events, understat_xg, site_data, live_site],
+    assets=[whoscored_events, understat_xg, action_values, site_data, live_site],
     jobs=[refresh_job, deploy_job],
 )

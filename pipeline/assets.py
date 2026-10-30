@@ -2,6 +2,8 @@
 
     whoscored_events [season]   scripts/ingest_events.py        -> player_matches_<season>.parquet
     understat_xg     [season]   scripts/ingest_understat.py     -> understat_join_<season>.parquet
+    action_values    [season]   scripts/build_actions.py,       -> actions_<season>.parquet,
+                                scripts/build_values.py            values_<season>.parquet
     site_data                   scripts/export_site.py --parity -> web/public/data/*.json
     live_site                   vercel build + deploy           -> https://playslike.vercel.app
 
@@ -13,7 +15,7 @@ stall watchdog, none of which belongs inside the orchestrator -- and Dagster
 checks what they wrote. A failed blocking check stops everything downstream,
 so bad data never reaches the site.
 
-The two ingest assets are partitioned by season: one slice of the asset per
+The ingest and value assets are partitioned by season: one slice of the asset per
 season, built and checked on its own. A refresh builds the current season's
 slice; a backfill is choosing older ones. Season is fine-grained enough
 because the ingest skips matches it has already fetched -- re-running a
@@ -179,7 +181,33 @@ def understat_xg(context: dg.AssetExecutionContext):
 
 
 @dg.asset(
-    deps=[understat_xg],          # every season: the index, set pieces and seasons read them all
+    partitions_def=SEASONS,
+    deps=[whoscored_events],
+    group_name="values",
+    kinds={"python", "parquet"},
+    check_specs=[
+        dg.AssetCheckSpec("values_cover_every_match", asset="action_values", blocking=True,
+                          description="Every match in the season's player-match file has action "
+                                      "values, so no window on the site counts a match as 0."),
+    ],
+)
+def action_values(context: dg.AssetExecutionContext):
+    """Every on-ball action of the season in order, checked against the style
+    counts (a disagreement exits 1 and stops here), then valued with VAEP and
+    summed per player per match."""
+    season = context.partition_key
+    run(context, [sys.executable, "scripts/build_actions.py", "--season", season], f"actions_{season}")
+    log = run(context, [sys.executable, "scripts/build_values.py", "--season", season], f"values_{season}")
+    path = DATA_PROCESSED / f"values_{season}.parquet"
+    missing = checks.matches_without_values(season_files(season)[0], path)
+    yield dg.MaterializeResult(metadata={"file": dg.MetadataValue.path(str(path)),
+                                         "log": dg.MetadataValue.path(str(log))})
+    yield dg.AssetCheckResult(check_name="values_cover_every_match", passed=missing == 0,
+                              metadata={"matches without values": missing})
+
+
+@dg.asset(
+    deps=[understat_xg, action_values],   # every season: the index, set pieces and seasons read them all
     group_name="site",
     kinds={"python", "json"},
     check_specs=[
@@ -267,12 +295,13 @@ def live_site(context: dg.AssetExecutionContext):
                               metadata={"local": local, "live": str(live)})
 
 
-# A refresh: the current season's new matches, their xG, and a checked export.
+# A refresh: the current season's new matches, their xG and values, and a checked export.
 # Deploying is its own job, so a person (or --deploy) decides when the site changes.
 refresh_job = dg.define_asset_job(
-    "refresh", selection=dg.AssetSelection.assets(whoscored_events, understat_xg, site_data),
+    "refresh", selection=dg.AssetSelection.assets(whoscored_events, understat_xg, action_values, site_data),
     partitions_def=SEASONS,
-    description="New matches for one season, their xG, and a site export checked against Python.")
+    description="New matches for one season, their xG and action values, and a site export "
+                "checked against Python.")
 deploy_job = dg.define_asset_job(
     "deploy", selection=dg.AssetSelection.assets(live_site),
     description="Upload the checked export to playslike.vercel.app.")
