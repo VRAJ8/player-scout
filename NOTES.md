@@ -53,6 +53,10 @@ scout/retrieval.py         the transfer test as a benchmark for any vectors over
 scripts/train_embeddings.py  player-disjoint CV, a locked test set, MLflow (mlruns/)
 scout/football_panel.yaml  a person's football judgement: who should be near the top of whose list
 scout/panel.py             scores an engine against it (scripts/football_panel.py prints it)
+scout/actions.py           every on-ball action of a match, SPADL-style (scripts/build_actions.py)
+scout/xt.py                expected threat: what a completed pass or carry adds (scripts/xt_report.py)
+scout/vaep.py              VAEP: every action valued by its change to scoring and conceding (scripts/vaep_report.py)
+scout/values.py            on-ball value: open-play attacking VAEP per player-match (scripts/build_values.py), per 90 over the season window
 scout/reports.py           scouting reports: facts -> Claude -> checked in code and by a judge
 scripts/scouting_reports.py  writes them (a few now, or everyone as one batch)
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
@@ -208,9 +212,10 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
 to date, each knowing what it depends on:
 
 ```
-whoscored_events [season] -> understat_xg [season] -> site_data -> live_site
- ingest_events.py --parallel 3   ingest_understat.py    export_site.py    vercel build
-                                                         --parity          + deploy
+whoscored_events [season] -> understat_xg [season] ----> site_data -> live_site
+ ingest_events.py --parallel 3   ingest_understat.py      export_site.py    vercel build
+                          \---> action_values [season] -/  --parity          + deploy
+                                 build_actions.py, build_values.py
 ```
 
 - The work stays in the scripts; each runs as its own process
@@ -673,6 +678,142 @@ numbers, and checked against them before anything is published.
   by player pages; at full coverage (~2.5 kB a report, ~4.7 MB) it should
   be split, e.g. by player_id into buckets.
 
+## Action values (29 Oct 2026)
+
+Style says how a player plays; action values say how much what he does
+moves his team toward a goal. Built here from the papers (socceraction
+won't install beside pandas 2: see next steps 9).
+
+- Action table (`scout/actions.py`, `scripts/build_actions.py` ->
+  `data/processed/actions_<season>.parquet`): every on-ball action in order,
+  SPADL's shape and vocabulary -- passes typed by situation (open play,
+  cross, corner, free kick, throw-in, goal kick), take-ons, shots
+  (penalties and direct free kicks apart), tackles, interceptions,
+  clearances, fouls (the fouler: WhoScored records both sides), keeper
+  actions, bad touches (an own goal is one, result owngoal) -- with carries
+  inferred where a team's next action starts 3-60 m from where its last
+  ended within 10 s. 9.0M actions over 5,651 matches (2.7-2.9M a season,
+  ~23% carries, ~30 MB, ~24 s a season). Every season is checked against
+  the style pipeline's counts -- passes, shots, take-ons, tackles,
+  interceptions, fouls, per player per match, the same JSON read by
+  different code -- and exits 1 on any disagreement: 0 of 175,000
+  player-matches disagree. One Monza player with 51 events against Milan
+  (2024/25) isn't in WhoScored's line-up; he has actions but no minutes and
+  is reported, not compared.
+- The check's first run found a bug in the style features: WhoScored flags
+  an own goal isShot and isGoal, credited to the defender who scored it,
+  and aggregate_match counted it as his shot -- 148, 147, 133 and 40 own
+  goals in the four seasons. Fixed with a test, all seasons re-aggregated
+  (29 Oct 2026). 373 of 1,976 top-10 lists moved, 260 only in order, 106
+  by one name, 7 by more (Jacob Greaves 4: one phantom shot had made him a
+  shooting centre-back). The football panel didn't move (17 of 30 with and
+  without the fix); it fell from 21 in September on five weeks of form --
+  Álvarez out of the index (too few starts), Lautaro #35 for Kane, Rüdiger
+  #15 for van Dijk, Wirtz #28 for Bruno.
+- xT (`scout/xt.py`, Singh 2018): a 16 x 12 grid; per cell how often an
+  action is a shot, how often that shot scores, how often it's a move and
+  where completed moves go; value iteration (48 rounds). Open play only --
+  passes, crosses, carries, non-penalty shots; a completed move is worth
+  xT(end) - xT(start), anything else 0. Fitted on 2023/24-2024/25 (5.6M
+  actions): the goal-mouth cell 0.318, the centre circle 0.011, a team's
+  own box 0.004; threat climbs steeply from the edge of the box.
+- Checked on 2025/26, a season it hadn't seen (`scripts/xt_report.py`):
+  against "his team scores within the next 10 actions", the deciles are in
+  order (top decile 0.044 predicted, 0.061 seen; bottom 0.004 and 0.005;
+  rank correlation across cells 0.985) -- it ranks well and runs a little
+  low, since the label also counts goals after the ball is won back and
+  set pieces won. Players, 900+ minutes, xT added per 90 within role:
+  split-half reliability 0.68-0.87 over a season (Spearman-Brown); with
+  npxG + xA, 0.20 (strikers) to 0.55 (DMs) -- a different axis, not the
+  same one again; with progressive passes 0.70 for CBs and DMs, 0.18 for
+  wingers, whose threat comes from carries. Eye test, top five: wingers
+  Yamal and Olise 0.424, Doku; AMs De Ketelaere, Cherki, Yildiz; CMs Baena,
+  Barella, Locatelli; DMs Kimmich, Pedri, Groß, de Jong; FBs Dimarco, Raum,
+  Nuno Mendes; CBs Senesi, Bastoni, Schlotterbeck; strikers Dembélé,
+  Vinícius, Mbappé.
+- VAEP (`scout/vaep.py`, Decroos et al. 2019): every action valued by how
+  it changes two chances -- the acting team scores within its next 10
+  actions, or concedes -- from the game state (this action and the two
+  before: type, result, body part, where, whose, how long ago; half, clock,
+  score), each action from its own team's side (an opponent's mirrored).
+  Gradient boosting (scikit-learn HistGradientBoosting, categories native,
+  no new dependency), trained on 2023/24-2024/25 (5.6M actions, 51
+  features, ~2 min), judged on 2025/26 (`scripts/vaep_report.py`; model in
+  `data/processed/models/`, gitignored).
+- The models on 2025/26: scoring AUC 0.80, Brier 15% better than the base
+  rate, calibrated to the decile (top: 6.88% predicted, 6.81% seen);
+  conceding AUC 0.80, 6% better (rare: 0.4% of actions; it needed a slower,
+  more patient fit -- 21 rounds became ~250). On the passes and carries xT
+  values, VAEP ranks "scores within 10" better: AUC 0.76 against 0.70.
+- Two things the held-out season caught. (1) Shot outcomes are noise: a
+  goal was worth +0.78, a miss -0.06, and players' shot values correlated
+  ~0 between odd and even matches -- the reason goals_p90 left the style
+  vector. Shots are now valued at their expected outcome (xG x if it
+  scores + (1 - xG) x if it misses), with a shot model trained alongside.
+  (2) That shot model first leaked: in 2023/24 and 2024/25 WhoScored
+  stamped a goal about a second later after the previous action than a
+  miss (a 3 s gap before 19% of goals, 9.5% of misses; not in 2025/26), so
+  the time since the previous action gave the result away -- trained on
+  2023/24 it scored AUC 0.88 on 2024/25 and 0.72 on 2025/26, with 50% too
+  many goals. Timing is out of the shot model (`xg_columns`): AUC 0.785 on
+  2025/26, 17% better than the base rate, calibrated (top decile 43.7%
+  predicted, 42.1% seen), and per player 0.98 correlated with Understat's
+  npxG per 90. The scoring and conceding models keep timing: they see the
+  action's result anyway, and calibrate on 2025/26.
+- Players, 2025/26, 900+ minutes, per 90 within role, split-half r (odd vs
+  even matches): attacking VAEP 0.41 (AM) to 0.74 (DM) -- near xT's 0.51
+  to 0.77, a little lower for AMs, strikers and wingers, whose values swing
+  more; defensive VAEP -0.03 to 0.11, noise (most defending is off the
+  ball, and conceding is too rare for one action to move it much), so it
+  isn't shown. Rank correlation with xT 0.62-0.85, with npxG + xA
+  0.33-0.52. Top fives: wingers Yamal 0.61, Olise, Doku; DMs de Jong,
+  Pedri, Kimmich; CMs Locatelli, Barella, Vitinha, Mkhitaryan; AMs Cherki,
+  De Ketelaere, Yildiz, Bruno; FBs Dimarco, Raum; CBs Schlotterbeck,
+  Senesi, Bastoni, Guéhi; strikers Dembélé, Vinícius, Haaland.
+- Side-by-side eye test, 30 Oct 2026 (`scripts/value_eye_test.py`;
+  2025/26, open play: restarts and penalties out of both). They agree
+  where a player's value is in his passing and carrying (rank r 0.74-0.87;
+  the same top four wingers, Pedri and Kimmich atop DMs, Bastoni and
+  Senesi atop CBs) and split on three things xT can't see:
+  - Turnovers. xT scores a failed pass 0, VAEP charges what it cost:
+    Trent 85th on xT, 43rd on VAEP (8.3 failed passes and 4 failed crosses
+    per 90), Dybala 92nd and 43rd (take-ons, passes, touches lost).
+  - Shots. xT ignores them, so its strikers are carriers (Becker, Honorat
+    in its top eight; Kane 59th). VAEP: Kane 99th, Haaland 98th.
+  - Movement without the ball, which neither sees -- but it hurts VAEP's
+    box strikers. A shot is worth its xG minus the chance already there,
+    so a tap-in's credit went to the pass: a striker gets 11-37% of his
+    npxG as VAEP. Lewandowski 1st percentile (npxG+xA 96th; also 2.3 lost
+    touches per 90), Guirassy 5th, David 11th, Thuram 20th, Sørloth 33rd.
+  VAEP's DM list reads better (Pedri, Kimmich, de Jong, Enzo, Pavlović,
+  Stiller, Rodri; xT has Iwobi and Barco). Shots straight after a
+  restart (20% of shots) matter only for centre-backs -- 14 of 348 move
+  20+ points, Gabriel 89th -> 75th -- so an open-play value leaves them
+  out too. xT is steadier (split-half 0.51-0.77 vs 0.40-0.74).
+- On the site (30 Oct 2026), attacking VAEP, chosen by Vraj over xT on
+  that eye test. `scout/values.py` sums it per player per match in open
+  play -- restarts out, and shots Opta places in a set-piece phase
+  (FromCorner, SetPiece, ThrowinSetPiece: 27% of shots; the action table
+  now keeps the flag) -- by part: passing, carrying, shooting, winning the
+  ball, lost touches and fouls. `scripts/build_values.py` writes
+  `values_<season>.parquet` (~20 s a season) with the model trained on
+  2023/24-2024/25, so every action the site values is after its training
+  seasons. The export sums each player's last 38 matches -- the season
+  view's window, the same rows its list uses -- for the players the season
+  view profiles (900+ minutes, 10+ starts; 1,563), divides by minutes
+  once, and ranks within his season role (`values.json`, 97 kB). Season
+  window only: VAEP holds up over a season, not 15 matches. A window
+  match without values stops the export. In the pipeline,
+  `action_values [season]` runs build_actions (whose count check exits 1)
+  then build_values, with a blocking check that every match has values.
+  The player page's side panel shows "On-ball value": the percentile, per
+  90 against the role's median, the parts, and what it means -- including
+  that it can't see runs without the ball, so read a striker's beside his
+  npxG. Over the last 38 matches to 27 Oct: Yamal 100th (+0.59 per 90),
+  Olise 99th, Kimmich 99th, Pedri 98th, Kane 98th, Mbappé 98th, Haaland
+  96th, Bastoni 99th, Trent 71st, Lewandowski 3rd (striker median +0.04).
+  Deployed 30 Oct 2026 (parity: 28,312 answers identical).
+
 ## Honours (29 Oct 2026)
 
 Things the match data can't show, kept by hand in `web/src/data/honours.ts`
@@ -864,8 +1005,9 @@ position), `vectors.json` (one weighted style vector per player-role row),
 player pages only, compact rows decoded in `web/src/data/seasons.ts`), and
 `travel.json` (the transfer test's summary from `scout/travel.py` over the
 completed seasons in `travel.SEASONS`, ~2 kB, loaded by the landing page),
-and `reports.json` (the scouting reports that passed their checks, player
-pages only; see "Scouting reports"). The style map is t-SNE on the raw features standardized across
+`reports.json` (the scouting reports that passed their checks, player
+pages only; see "Scouting reports"), and `values.json` (on-ball value over
+the last 38 matches, player pages only; see "Action values"). The style map is t-SNE on the raw features standardized across
 all players -- not the within-role percentiles, which put each role on its
 own scale -- so roles form regions and hybrids sit between them. It lays
 itself out from attack to defence along x (strikers -0.80, centre-backs
