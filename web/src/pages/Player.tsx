@@ -8,6 +8,7 @@ import { FOCUSES } from '../data/focus'
 import { SearchBox } from '../components/SearchBox'
 import { SeasonBySeason } from '../components/Seasons'
 import { ScoutingReport } from '../components/Report'
+import { HonourBadge } from '../components/Honour'
 import { Page } from '../components/shell'
 import { useData, useEngine } from '../data/hooks'
 import { useSeasonEngine } from '../data/season'
@@ -94,6 +95,7 @@ export default function Player() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="crumbs small">
             <Link to="/explore" className="muted">Explore</Link> <span className="faint">/</span> <span className="muted">{ROLE_NAMES[player.role] ?? player.role}s</span>
           </motion.div>
+          <HonourBadge id={player.player_id} />
           <h1 className="player-name"><SplitWords text={player.player} stagger={0.05} /></h1>
           <motion.p className="player-meta" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.7, ease: EASE }}>
             {player.team} · {league(player.league)} · {ROLE_NAMES[player.role] ?? player.role}

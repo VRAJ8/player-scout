@@ -6,6 +6,7 @@ import { profile, useEngine, type Bucket } from '../data/hooks'
 import type { Engine, Filters as F, Hit, PlayerRec, SearchResult } from '../engine/engine'
 import { dash, league, num, ordinal, ROLE_NAMES } from '../format'
 import { Bar, Counter } from './fx'
+import { HonourMark } from './Honour'
 import { EASE } from './ease'
 import { PlayerHeatmap } from './viz/Heatmap'
 import { Radar, type RadarSeries } from './viz/Radar'
@@ -201,7 +202,7 @@ export function Results({ data, roles, selected, onCompare, focus, window = 15 }
                 <button className="result-main" onClick={() => onCompare(r)} aria-label={`Compare with ${r.player}`}>
                   <span className="result-rank num">{filtered ? r.rank : i + 1}</span>
                   <span className="result-who">
-                    <span className="result-name">{r.player}</span>
+                    <span className="result-name">{r.player}<HonourMark id={r.player_id} /></span>
                     <span className="result-meta">
                       {r.team} · {league(r.league)} · {r.age ?? dash}
                       <span className={`tag ${r.as !== r.role ? 'cross' : ''}`}>{r.as !== r.role ? `${r.role} as ${r.as}` : r.role}</span>
