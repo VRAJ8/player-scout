@@ -348,3 +348,27 @@ def test_set_pieces_are_named_only_in_their_own_section(facts):
     r["set_pieces"] = "No big chances from set pieces."
     facts_sp = {**facts, "set_pieces": {"deliveries_per90": 2.0}}
     assert not any(" claims " in p for p in reports.check(r, facts_sp))
+
+
+def test_an_expired_login_stops_the_run_and_records_nothing(script, facts, monkeypatch):
+    doc = {"is_error": True, "subtype": "success",
+           "result": "Failed to authenticate: OAuth session expired and could not be refreshed",
+           "usage": {"input_tokens": 0, "output_tokens": 0}, "total_cost_usd": 0}
+    monkeypatch.setattr(script.subprocess, "run",
+                        lambda cmd, input, **kw: SimpleNamespace(returncode=1, stdout=json.dumps(doc), stderr=""))
+    reply = script.Cli().send(reports.request(facts))
+    assert reply.transport and "OAuth" in reply.why
+    with pytest.raises(script.TransportError):
+        script.write_now(script.Cli(), facts, reports.MODEL)
+
+
+def test_a_failed_rewrite_keeps_the_published_report(script, facts):
+    old = {"facts": facts, "report": {}, "problems": [], "judge": {"problems": []}, "rounds": 1}
+    new = {"facts": facts, "report": None, "problems": ["x"], "judge": None, "rounds": 2,
+           "written_at": "2026-10-29"}
+    store = {"1000": old}
+    script.keep(store, "1000", new)
+    assert store["1000"] is old and store["1000"]["rewrite"]["rounds"] == 2
+    store = {"1000": {**old, "judge": None, "problems": ["y"]}}            # not published: replaced
+    script.keep(store, "1000", new)
+    assert store["1000"] is new
