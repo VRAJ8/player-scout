@@ -5,6 +5,7 @@ import { findPlayers, useEngine } from '../data/hooks'
 import type { PlayerRec } from '../engine/engine'
 import { league } from '../format'
 import { EASE } from './ease'
+import { HonourMark } from './Honour'
 
 type Props = { compact?: boolean; autoFocus?: boolean; placeholder?: string; onPick?: (p: PlayerRec) => void }
 
@@ -76,7 +77,7 @@ export function SearchBox({ compact, autoFocus, placeholder = 'Search any player
                 onMouseDown={(e) => { e.preventDefault(); pick(p) }}
                 onMouseEnter={() => setActive(i)}
               >
-                <span className="search-name">{p.player}</span>
+                <span className="search-name">{p.player}<HonourMark id={p.player_id} /></span>
                 <span className="search-meta">{p.team} · {p.roles.join('/')} · {league(p.league)}</span>
               </li>
             ))}
