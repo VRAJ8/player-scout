@@ -7,6 +7,7 @@
     python scripts/scouting_reports.py --all --limit 50               # write the 50 most-played of those, one by one
     python scripts/scouting_reports.py --all --retry --limit 50       # only the unpublished, rewritten with their problems
     python scripts/scouting_reports.py --all --limit 50 --jobs 3      # three at a time (each its own claude -p call)
+    python scripts/scouting_reports.py --all --existing --limit 60 --jobs 3   # rewrite the out-of-date ones
     python scripts/scouting_reports.py --all --submit                 # or send them all as one API batch, half price
     python scripts/scouting_reports.py --judge --submit               # send the checked ones to be judged
     python scripts/scouting_reports.py --collect [--wait]             # fetch a batch's results and check them
@@ -121,6 +122,13 @@ class Reply:
     usage: dict | None
     model: str | None
     cost: float              # what its tokens cost at API prices (billed or not)
+    transport: bool = False  # the call itself failed (login, network): no report was written
+
+
+class TransportError(RuntimeError):
+    """The model couldn't be reached. Not a report's fault, so nothing is
+    recorded: on 29 Oct 2026 an expired CLI login was stored as 41 failed
+    reports, and each marked "tried at these facts"."""
 
 
 USAGE = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
@@ -180,18 +188,19 @@ class Cli:
             out = subprocess.run(cmd, input=params["messages"][0]["content"], capture_output=True,
                                  text=True, cwd=tempfile.gettempdir(), timeout=900)
         except subprocess.TimeoutExpired:
-            return Reply(None, "claude -p timed out", None, None, 0.0)
+            return Reply(None, "claude -p timed out", None, None, 0.0, transport=True)
         try:
             doc = json.loads(out.stdout)
         except json.JSONDecodeError:
             return Reply(None, f"claude -p exited {out.returncode}: {(out.stderr or out.stdout)[-300:]}",
-                         None, None, 0.0)
+                         None, None, 0.0, transport=True)
         usage = {k: doc.get("usage", {}).get(k, 0) or 0 for k in USAGE}
         model = next(iter(doc.get("modelUsage") or {}), params["model"])
         cost = float(doc.get("total_cost_usd") or 0.0)     # the CLI prices its tokens at list
         if doc.get("is_error") or doc.get("structured_output") is None:
+            # Nothing generated (no output tokens) means the call failed, not the report.
             return Reply(None, f"claude -p: {doc.get('subtype')}: {str(doc.get('result'))[:300]}",
-                         usage, model, cost)
+                         usage, model, cost, transport=not usage["output_tokens"])
         return Reply(doc["structured_output"], None, usage, model, cost)
 
 
@@ -212,6 +221,8 @@ def write_now(sender, f: dict, model: str, feedback: list[str] | None = None, ro
     spent, reply, problems, rejected = 0.0, None, [], []
     for attempt in range(1, ATTEMPTS + 1):
         reply = sender.send(reports.request(f, feedback, model=model))
+        if reply.transport:
+            raise TransportError(reply.why)
         spent += reply.cost
         problems = [reply.why] if reply.why else reports.check(reply.data, f)
         if not problems:
@@ -223,6 +234,8 @@ def write_now(sender, f: dict, model: str, feedback: list[str] | None = None, ro
     rec["rounds"] = rounds
     if reply.data is not None and not problems:
         judged = sender.send(reports.judge_request(f, reply.data, model=model))
+        if judged.transport:
+            raise TransportError(judged.why)
         rec["judge"] = judged.data if judged.data else {
             "problems": [{"quote": "", "issue": judged.why, "severity": "error"}]}
         rec["judge_cost"], rec["judge_batch"] = round(judged.cost, 5), False
@@ -277,6 +290,30 @@ def problems_of(rec: dict) -> list[str]:
             if p["severity"] == "error"]
 
 
+def write_rounds(sender, f: dict, model: str, feedback: list[str] | None = None, rounds: int = 1) -> dict:
+    """write_now, then -- if that isn't published -- the rounds left, each
+    rewritten with the last one's problems. The cost covers every round."""
+    rec = write_now(sender, f, model, feedback, rounds)
+    while not reports.published(rec) and rec["rounds"] < ROUNDS:
+        nxt = write_now(sender, f, model, problems_of(rec), rec["rounds"] + 1)
+        nxt["cost"] = round(nxt["cost"] + rec["cost"], 5)
+        nxt["judge_cost"] = round(nxt.get("judge_cost", 0) + rec.get("judge_cost", 0), 5)
+        rec = nxt
+    return rec
+
+
+def keep(store: dict, pid: str, new: dict) -> None:
+    """Store `new` -- unless it failed and the report it replaces was
+    published: an older, dated report beats none. The failed rewrite is noted
+    so the same facts aren't tried again."""
+    old = store.get(pid)
+    if old and reports.published(old) and not reports.published(new):
+        old["rewrite"] = {"key": reports.key(new["facts"]), "written_at": new["written_at"],
+                          "rounds": new["rounds"], "problems": problems_of(new)}
+    else:
+        store[pid] = new
+
+
 def stale(ctx: Context, store: dict) -> dict[int, tuple[dict, list[str] | None]]:
     """Players whose report is missing, rests on facts that have changed, or
     isn't published and has a round left (rewritten with its problems)."""
@@ -284,6 +321,8 @@ def stale(ctx: Context, store: dict) -> dict[int, tuple[dict, list[str] | None]]
     for pid in ctx.index.players["player_id"].astype(int):
         f = ctx.facts(pid)
         rec = store.get(str(pid))
+        if rec is not None and (rec.get("rewrite") or {}).get("key") == reports.key(f):
+            continue          # a rewrite at these very facts already failed; the old report stands
         if rec is None or reports.key(rec["facts"]) != reports.key(f):
             out[pid] = (f, None)
         elif not reports.published(rec) and rec.get("rounds", 1) < ROUNDS:
@@ -384,6 +423,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, help="with --all: write this many now, most-played first")
     ap.add_argument("--jobs", type=int, default=1,
                     help="with --limit: write this many at once (each a separate claude -p or API call)")
+    ap.add_argument("--existing", action="store_true",
+                    help="with --all: only players who already have a report (rewrite the out-of-date ones)")
     ap.add_argument("--retry", action="store_true",
                     help="with --all: only reports that aren't published, rewritten with their problems")
     ap.add_argument("--via", choices=["cli", "api"], default="cli",
@@ -411,6 +452,8 @@ def main() -> None:
         todo = stale(ctx, store)
         if args.retry:
             todo = {pid: v for pid, v in todo.items() if v[1] is not None}
+        if args.existing:
+            todo = {pid: v for pid, v in todo.items() if str(pid) in store}
         retry = sum(fb is not None for _, fb in todo.values())
         print(f"{len(todo)} of {len(ctx.index.players)} players need a report "
               f"({retry} rewrites of failed ones); {estimate(store, len(todo))}")
@@ -425,11 +468,19 @@ def main() -> None:
                 for pid in first:
                     f, feedback = todo[pid]
                     rounds = store[str(pid)].get("rounds", 1) + 1 if feedback else 1
-                    jobs[pool.submit(write_now, sender, f, args.model, feedback, rounds)] = pid
+                    jobs[pool.submit(write_rounds, sender, f, args.model, feedback, rounds)] = pid
                 for done in as_completed(jobs):
-                    store[str(jobs[done])] = done.result()
+                    try:
+                        pid, new = str(jobs[done]), done.result()
+                    except TransportError as e:
+                        for j in jobs:
+                            j.cancel()
+                        sys.exit(f"Stopped: the model couldn't be reached ({e}). Nothing was recorded "
+                                 "for the rest. If the CLI's login expired, run `claude auth login` "
+                                 "in a terminal, then rerun.")
+                    keep(store, pid, new)
                     write(STORE, store)
-                    show(store[str(jobs[done])])
+                    show(new)
             return
         if args.submit:
             rounds = {pid: (store[str(pid)].get("rounds", 1) + 1 if fb else 1) for pid, (_, fb) in todo.items()}

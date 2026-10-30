@@ -67,9 +67,11 @@ export function ScoutingReport({ id }: { id: number }) {
         onClick={() => setOpen((o) => !o)}>
         {open ? 'Show less' : 'Read the full report'}
       </button>
+      {/* The page refreshes twice a week; a report stands until what it rests
+          on changes. So it names the matches it was written from, not "this page". */}
       <p className="report-credit faint small">
-        Written by an AI model from this page’s numbers (his last 15 matches) and checked against them
-        · {date(r.written)} · matches through {date(r.through)}
+        Written by an AI model from his last 15 matches up to {date(r.through)}, and checked against
+        those numbers · {date(r.written)}
       </p>
     </Reveal>
   )
