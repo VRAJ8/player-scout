@@ -42,3 +42,17 @@ def test_a_failed_league_fails_a_parallel_run(tmp_path, monkeypatch):
         mod.main()
     assert exit_.value.code == 1
     assert combined == ["2627"]                           # the leagues that worked still land
+
+
+def test_a_captcha_in_every_failed_league_exits_with_its_own_code(tmp_path, monkeypatch):
+    mod = _load()
+    codes = iter([0, mod.CAPTCHA_EXIT, 0, mod.CAPTCHA_EXIT, 0])
+    monkeypatch.setattr(mod, "LOGS", tmp_path)
+    monkeypatch.setattr(mod.subprocess, "Popen", lambda *a, **k: _FinishedProc(next(codes)))
+    monkeypatch.setattr(mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(mod, "_cached", lambda league, season: 0)
+    monkeypatch.setattr(mod, "combine_season", lambda season: None)
+    monkeypatch.setattr(sys, "argv", ["ingest_events.py", "--season", "2627", "--parallel", "3"])
+    with pytest.raises(SystemExit) as stop:
+        mod.main()
+    assert stop.value.code == mod.CAPTCHA_EXIT

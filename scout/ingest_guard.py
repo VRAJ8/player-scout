@@ -116,6 +116,31 @@ def quit_or_kill(quit: Callable[[], object], timeout: float = 20.0,
     return False
 
 
+# The exit code of an ingest that stopped at a captcha: the scheduler backs off
+# and tries again later instead of reporting a mystery.
+CAPTCHA_EXIT = 3
+
+
+class CaptchaSeen(logging.Handler):
+    """Notices soccerdata's "CAPTCHA detected" warning.
+
+    WhoScored sometimes answers with a captcha (first seen 13 Oct 2026, four
+    leagues at once). soccerdata can't solve it headless and then fails with
+    "'NoneType' object is not subscriptable", which says nothing. With this
+    on the root logger the ingest can say what happened. It never tries to
+    get past the captcha: it usually clears within hours, and the run backs
+    off and resumes from its cache.
+    """
+
+    def __init__(self):
+        super().__init__(level=logging.WARNING)
+        self.seen = False
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if "captcha" in record.getMessage().lower():
+            self.seen = True
+
+
 class StallWatchdog(logging.Handler):
     """A logging handler that treats every record as progress, and a thread
     that calls `on_stall` when progress stops for `stall` seconds.
