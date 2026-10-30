@@ -656,9 +656,31 @@ numbers, and checked against them before anything is published.
   numbers (his last 15 matches) and checked against them", with the date
   written and the last match. Only published reports are exported; a
   player without one shows no panel. 7 so far (Rice, Pedri, Saka, Wirtz,
-  Bellingham, Gvardiol, Mbappé), 24 kB. `reports.json` is one file loaded
+  Bellingham, Gvardiol, Mbappé), 24 kB. Second round (4 Oct): 20 of the
+  28 unpublished rescued by the judge's feedback, 33 live.
+- Going stale (29 Oct 2026): five weeks of matches changed every live
+  report's list (22 their standouts too), while the panel still said "from
+  this page's numbers". The label now names its matches ("from his last 15
+  matches up to 20 Sept"). Rewrites: `--all --existing` takes the players
+  who already have one; both rounds run in one go (`write_rounds`); and a
+  rewrite that fails both keeps the published report (`keep`: an older,
+  dated report beats none), noting the facts it was tried at so they aren't
+  tried again. The first rewrite run hit an expired CLI login and recorded
+  41 "failed" reports, each marked as tried; the store was restored, and a
+  call that never reached the model (login, network, timeout: no output
+  tokens) now raises TransportError and stops the run with nothing
+  recorded. `reports.json` is one file loaded
   by player pages; at full coverage (~2.5 kB a report, ~4.7 MB) it should
   be split, e.g. by player_id into buckets.
+
+## Honours (29 Oct 2026)
+
+Things the match data can't show, kept by hand in `web/src/data/honours.ts`
+with a date and a source, checked before they go in: Harry Kane, Ballon d'Or
+2026 (London, 26 Oct; the first Englishman since Michael Owen in 2001). His
+page shows a gold badge above his name (`HonourBadge`, linking the source,
+a sheen that's off under reduced motion); a laurel mark sits beside his name
+in search and in other players' lists (`HonourMark`).
 
 ## Known rough edges / next steps
 
@@ -689,8 +711,16 @@ numbers, and checked against them before anything is published.
    app").
 2. Leagues have uneven match counts early in a season (La Liga 64 vs
    Bundesliga 33).
-3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening"). Still
-   open: captchas -- soccerdata can't solve them headless; none seen yet.
+3. Ingest hardening: done 30 Sept 2026 (see "Scraper hardening").
+   Captchas: first seen 13 Oct 2026, four leagues at once; soccerdata can't
+   solve them headless and failed with "'NoneType' object is not
+   subscriptable". Now `ingest_guard.CaptchaSeen` notices soccerdata's
+   warning, the league says so and exits `CAPTCHA_EXIT` (3), the asset fails
+   with that in words (`run(..., explain=)`), and the notification carries
+   it. The ingest retries after 30 then 60 min (it was once, after 5) --
+   the captcha cleared by the next run. Nothing tries to get past one. The
+   deploy retries 4 times at 2, 4, 8, 16 min after a network outage on 23
+   Oct outlasted two one-minute retries.
 4. Web app: first version done (search, style profile, similar players with
    the set-piece and level filters, side-by-side comparison; state in the
    URL); it picks up new data without a restart. Now becoming a public
@@ -727,6 +757,24 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
    test, then the batch and the player page.
 9. Action values (xT, VAEP via socceraction) from the raw events: a second
    axis beside style, with time-based splits and calibration.
+   Started 29 Oct 2026. socceraction is out: its latest release (1.4.2)
+   pins pandas<2, numpy<2 and lxml<5, and won't install beside this stack
+   (Python 3.14, pandas 2); a second environment for an ageing library
+   isn't worth it. So both are built here from their papers -- VAEP
+   (Decroos et al., 2019) and xT (Singh, 2018) -- on our own event parsing.
+   The raw JSON has what they need beyond today's parser: period, minute,
+   second and event order, body part, situation (open play, set piece,
+   corner, penalty). Data: 5,256 matches over three full seasons plus
+   2026/27's so far; a match parses in 0.02 s. Plan: (1) an action table
+   per match, SPADL-style (passes, crosses, carries between events,
+   take-ons, shots, tackles, interceptions, clearances), checked against
+   today's counts; (2) xT on passes and carries, the transparent baseline;
+   (3) VAEP -- will the team score / concede in the next 10 actions --
+   with gradient boosting (sklearn's HistGradientBoosting, no new
+   dependency), trained on 2023/24-2024/25, tested on 2025/26, judged on
+   Brier score and calibration against the base rate; (4) value per 90
+   within role over the same window as style, eye-tested and split-half
+   checked; (5) on the site, value beside style.
 10. A write-up: does a similarity engine measure the player or his team?
 Not planned: Kafka, Spark, Kubernetes, a feature store -- ~54k rows a
 season, updated twice a week, needs none of them.
