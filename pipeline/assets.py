@@ -33,6 +33,7 @@ import requests
 
 from pipeline import checks
 from scout.config import DATA_PROCESSED, LEAGUES, ROOT
+from scout.ingest_guard import CAPTCHA_EXIT
 from scout.pipeline_events import MIN_UNDERSTAT_COVERAGE
 
 FIRST_SEASON = "2324"          # the earliest season ingested
@@ -78,12 +79,15 @@ def tail(log: Path, lines: int = 25) -> dg.MetadataValue:
     return dg.MetadataValue.md(f"```\n{text}\n```")
 
 
-def run(context: dg.AssetExecutionContext, cmd: list[str], log_name: str, cwd: Path = ROOT) -> Path:
-    """call(), but a non-zero exit fails the step, with the end of its log attached."""
+def run(context: dg.AssetExecutionContext, cmd: list[str], log_name: str, cwd: Path = ROOT,
+        explain: dict[int, str] | None = None) -> Path:
+    """call(), but a non-zero exit fails the step, with the end of its log
+    attached. explain: what particular exit codes mean, in words."""
     context.log.info(f"running {' '.join(cmd)} (log: {LOGS.relative_to(ROOT)}/{log_name}.log)")
     code, log = call(cmd, log_name, cwd)
     if code:
-        raise dg.Failure(description=f"{Path(cmd[1] if len(cmd) > 1 else cmd[0]).name} exited {code}",
+        why = (explain or {}).get(code, f"{Path(cmd[1] if len(cmd) > 1 else cmd[0]).name} exited {code}")
+        raise dg.Failure(description=why,
                          metadata={"log": dg.MetadataValue.path(str(log)), "last lines": tail(log)})
     return log
 
@@ -98,7 +102,9 @@ def season_files(season: str) -> tuple[Path, Path]:
     group_name="ingest",
     kinds={"python", "parquet"},
     # The ingest resumes from its cache, so a retry only redoes what failed.
-    retry_policy=dg.RetryPolicy(max_retries=1, delay=300),
+    # Half an hour, then an hour: a WhoScored captcha (13 Oct 2026) usually
+    # clears within hours, and five minutes was too soon.
+    retry_policy=dg.RetryPolicy(max_retries=2, delay=1800, backoff=dg.Backoff.EXPONENTIAL),
     check_specs=[
         dg.AssetCheckSpec("one_row_per_player_match", asset="whoscored_events", blocking=True,
                           description="No (match, player) pair appears twice."),
@@ -114,7 +120,9 @@ def whoscored_events(context: dg.AssetExecutionContext):
     three leagues at a time, only matches not already cached."""
     season = context.partition_key
     log = run(context, [sys.executable, "scripts/ingest_events.py", "--season", season,
-                        "--parallel", "3"], f"whoscored_{season}")
+                        "--parallel", "3"], f"whoscored_{season}",
+              explain={CAPTCHA_EXIT: "WhoScored showed a captcha, which can't be solved headless; "
+                                     "it usually clears within hours, and the retry resumes"})
     path, _ = season_files(season)
     leagues = checks.matches_per_league(path)
     latest = checks.latest_kickoff(path)
@@ -238,8 +246,9 @@ def live_generated_at(url: str = SITE_URL, tries: int = 6) -> str | None:
     group_name="site",
     kinds={"vercel"},
     # Vercel has answered a deploy "Not authorized" and taken the same one a
-    # minute later, twice: retry before calling it a failure.
-    retry_policy=dg.RetryPolicy(max_retries=2, delay=60),
+    # minute later, twice; on 23 Oct 2026 the network dropped ("fetch failed")
+    # for longer than two one-minute retries. 2, 4, 8, 16 minutes.
+    retry_policy=dg.RetryPolicy(max_retries=4, delay=120, backoff=dg.Backoff.EXPONENTIAL),
     check_specs=[
         dg.AssetCheckSpec("serves_this_export", asset="live_site",
                           description="The public site's meta.json is the one just exported."),

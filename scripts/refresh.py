@@ -41,6 +41,18 @@ def failed_steps(result) -> list[str]:
     return [e.step_key for e in result.all_events if e.event_type_value == "STEP_FAILURE"]
 
 
+def failure_reasons(result) -> list[str]:
+    """The descriptions steps failed with (dg.Failure's), for the notification."""
+    out = []
+    for e in result.all_events:
+        if e.event_type_value != "STEP_FAILURE":
+            continue
+        data = getattr(e.event_specific_data, "user_failure_data", None)
+        if data is not None and data.description:
+            out.append(data.description)
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", default=current_season())
@@ -59,7 +71,8 @@ def main() -> None:
         print(f"refresh {args.season}: ok{' and deployed' if args.deploy else ''} (run {result.run_id})")
         return
     steps = ", ".join(failed_steps(result)) or "a check"
-    notify("player-scout refresh failed", f"{args.season}: {steps} -- see the Dagster UI")
+    why = "; ".join(failure_reasons(result))
+    notify("player-scout refresh failed", f"{args.season}: {steps}{' -- ' + why if why else ''}")
     print(f"refresh {args.season}: FAILED at {steps} (run {result.run_id})")
     sys.exit(1)
 

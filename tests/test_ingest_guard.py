@@ -101,3 +101,29 @@ def test_the_driver_is_flagged_dead_before_the_kill(monkeypatch):
     assert ingest_guard.kill_and_flag() == 4
     assert seen == [True]
     ingest_guard.browser_killed.clear()
+
+
+def test_a_captcha_warning_is_noticed_and_other_lines_are_not():
+    import logging
+    from scout.ingest_guard import CaptchaSeen
+    seen = CaptchaSeen()
+    log = logging.getLogger("captcha-test")
+    log.addHandler(seen)
+    log.warning("Opening page 3 of 40")
+    assert not seen.seen
+    log.warning("CAPTCHA detected for https://www.whoscored.com/... trying to solve captcha...")
+    assert seen.seen
+    log.removeHandler(seen)
+
+
+def test_a_captcha_fails_the_step_in_words(tmp_path, monkeypatch):
+    import dagster as dg
+    import pytest
+    from pipeline import assets
+    from scout.ingest_guard import CAPTCHA_EXIT
+    monkeypatch.setattr(assets, "call", lambda cmd, name, cwd=None: (CAPTCHA_EXIT, tmp_path / "x.log"))
+    (tmp_path / "x.log").write_text("!! WhoScored showed a captcha\n")
+    ctx = dg.build_asset_context()
+    with pytest.raises(dg.Failure, match="captcha"):
+        assets.run(ctx, ["python", "scripts/ingest_events.py"], "whoscored_2627",
+                   explain={CAPTCHA_EXIT: "WhoScored showed a captcha"})

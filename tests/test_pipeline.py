@@ -99,7 +99,7 @@ def stubbed(tmp_path, monkeypatch):
         {"met": 21, "total": 30, "warn_below": 19, "misses": []}))
     monkeypatch.setattr(assets, "LOGS", logs)
     ran = []
-    monkeypatch.setattr(assets, "run", lambda context, cmd, name, cwd=None: ran.append(name) or log)
+    monkeypatch.setattr(assets, "run", lambda context, cmd, name, cwd=None, explain=None: ran.append(name) or log)
     monkeypatch.setattr(assets, "call", lambda cmd, name, cwd=None: (0, log))
     monkeypatch.setattr(assets, "WEB", web)
     monkeypatch.setattr(checks, "matches_per_league", lambda p: {lg: 10 for lg in LEAGUES})

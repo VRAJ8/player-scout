@@ -41,7 +41,8 @@ from soccerdata.whoscored import WHOSCORED_DATADIR
 
 from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
 from scout.files import write_parquet_atomic
-from scout.ingest_guard import StallWatchdog, browser_killed, kill_and_flag, quit_or_kill
+from scout.ingest_guard import (CAPTCHA_EXIT, CaptchaSeen, StallWatchdog, browser_killed,
+                                kill_and_flag, quit_or_kill)
 from scout.source_whoscored import aggregate_match, load_match
 
 log = logging.getLogger(__name__)
@@ -333,9 +334,9 @@ def _cached(league: str, season: str) -> int:
     return len(list((WHOSCORED_DATADIR / "events" / f"{league}_{season}").glob("*.json")))
 
 
-def run_parallel(leagues: list[str], args) -> list[str]:
+def run_parallel(leagues: list[str], args) -> tuple[list[str], list[str]]:
     """Scrape several leagues at once, each in its own process and browser;
-    the leagues that failed.
+    the leagues that failed, and those of them stopped by a captcha.
 
     Each child is this script with --league and --no-combine, logging to
     logs/ingest_<season>_<league>.log, with its own stall watchdog. The
@@ -343,7 +344,7 @@ def run_parallel(leagues: list[str], args) -> list[str]:
     the interrupt on, so every child keeps what it has cached.
     """
     LOGS.mkdir(exist_ok=True)
-    queue, running, failed = list(leagues), {}, []
+    queue, running, failed, captcha = list(leagues), {}, [], []
     t0 = time.time()
     flags = ["--season", args.season, "--batch", str(args.batch), "--stall", str(args.stall),
              "--no-combine"] + (["--limit", str(args.limit)] if args.limit else []) \
@@ -366,6 +367,8 @@ def run_parallel(leagues: list[str], args) -> list[str]:
                     print(f"finished {league}: exit {proc.returncode}", flush=True)
                     if proc.returncode:
                         failed.append(league)
+                    if proc.returncode == CAPTCHA_EXIT:
+                        captcha.append(league)
             status = " · ".join(f"{_slug(lg)} {_cached(lg, args.season)}" for lg in leagues)
             print(f"[{(time.time() - t0) / 60:5.1f} min] matches cached: {status}", flush=True)
     except KeyboardInterrupt:
@@ -381,7 +384,10 @@ def run_parallel(leagues: list[str], args) -> list[str]:
         raise SystemExit(130)  # skips the combine, without a traceback
     if failed:
         print(f"!! failed: {', '.join(failed)} -- see their logs; rerun to resume", flush=True)
-    return failed
+    if captcha:
+        print(f"!! WhoScored showed a captcha to {', '.join(captcha)}: it can't be solved headless "
+              "and usually clears within hours; a later run resumes from the cache", flush=True)
+    return failed, captcha
 
 
 def main() -> None:
@@ -427,22 +433,31 @@ def main() -> None:
     leagues = [] if offline else [args.league] if args.league else list(LEAGUES)
 
     if args.parallel > 1 and len(leagues) > 1:
-        failed_leagues = run_parallel(leagues, args)
+        failed_leagues, captcha = run_parallel(leagues, args)
         combine_season(args.season)
-        # The exit code is all a scheduler sees: a failed league must fail the run.
+        # The exit code is all a scheduler sees: a failed league must fail the
+        # run, and a captcha says so -- the scheduler waits longer before retrying.
         if failed_leagues:
-            sys.exit(1)
+            sys.exit(CAPTCHA_EXIT if captcha and set(captcha) == set(failed_leagues) else 1)
         return
 
-    failed = False
+    failed = captcha_failed = False
+    captcha = CaptchaSeen()
+    logging.getLogger().addHandler(captcha)
     with StallWatchdog(stall=args.stall, on_stall=kill_and_flag):
         for league in leagues:
             print(f"\n########## {league} {args.season} ##########")
+            captcha.seen = False
             try:
                 df = ingest_league_season(league, args.season, args.limit,
                                           args.batch, headless=args.headless)
             except Exception as exc:
-                print(f"!! {league} failed: {exc}")
+                if captcha.seen:
+                    print(f"!! {league} failed: WhoScored showed a captcha, which can't be solved "
+                          f"headless ({exc}). It usually clears within hours; a rerun resumes.")
+                    captcha_failed = True
+                else:
+                    print(f"!! {league} failed: {exc}")
                 failed = True
                 continue
             if not df.empty:
@@ -452,7 +467,7 @@ def main() -> None:
     if not args.no_combine:
         combine_season(args.season)
     if failed:
-        sys.exit(1)
+        sys.exit(CAPTCHA_EXIT if captcha_failed else 1)
 
 
 if __name__ == "__main__":
