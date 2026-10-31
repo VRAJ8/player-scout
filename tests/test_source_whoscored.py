@@ -2,7 +2,7 @@
 import pytest
 
 from builders import write_ws_match, ws_event, ws_player
-from scout.source_whoscored import NoEventData, aggregate_match, load_match
+from scout.source_whoscored import NoEventData, NotFinished, aggregate_match, load_match
 
 P1, P2, P3, P4 = 101, 102, 103, 104
 
@@ -67,6 +67,34 @@ def test_match_without_event_data_says_so(tmp_path):
     path = tmp_path / "1741059.json"
     path.write_text("null")
     with pytest.raises(NoEventData, match="no event data for match 1741059"):
+        load_match(path)
+
+
+@pytest.mark.parametrize("status, elapsed", [
+    (3, "68'"),     # Sassuolo-Lazio, 27 Oct 2026: cached at 68' by a refresh retried mid-match
+    (5, "Abd"),     # Rayo-Athletic, 10 Oct 2026: abandoned at 24', to be finished on 9 Dec
+])
+def test_a_match_that_was_not_over_when_fetched_is_refused(tmp_path, status, elapsed):
+    path = write_ws_match(tmp_path, [ws_event(P1, 1, "Pass")], [ws_player(P1, "One", "MC")],
+                          status=status, elapsed=elapsed)
+    with pytest.raises(NotFinished, match=f"statusCode {status}"):
+        load_match(path)
+
+
+def test_finished_is_read_from_the_status_not_the_clock(tmp_path):
+    # elapsed comes in the page's language: "FT", "F", "MS", "Fim"
+    path = write_ws_match(tmp_path, [ws_event(P1, 1, "Pass")], [ws_player(P1, "One", "MC")],
+                          elapsed="Fim")
+    events, players = load_match(path)
+    assert len(events) == 1 and list(players["player_id"]) == [P1]
+
+
+def test_a_broken_feed_is_unavailable(tmp_path):
+    # Holstein Kiel-Bochum, 9 Feb 2025: listed as finished 2-2, but the feed
+    # stops in minute 0 -- 13 touches and 90 minutes each, if it were read
+    path = write_ws_match(tmp_path, [ws_event(P1, 1, "Pass")], [ws_player(P1, "One", "MC")],
+                          name="1834391.json")
+    with pytest.raises(NoEventData, match="Kiel"):
         load_match(path)
 
 

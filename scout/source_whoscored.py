@@ -43,13 +43,50 @@ class NoEventData(ValueError):
     """WhoScored has no event data for this match."""
 
 
+class NotFinished(ValueError):
+    """The match wasn't over when its page was fetched: in progress, or
+    abandoned and still to be finished."""
+
+
+# statusCode once a match is over: 5,650 of 5,651 cached feeds. `elapsed` says
+# the same in the language the page came in ("FT", "F", "MS", "Fim").
+FINISHED = 6
+
+# Feeds WhoScored lists as finished that hold next to nothing. Like a match
+# Opta didn't cover, they're unavailable: no rows, rather than a 90-minute
+# match with no events in it.
+BROKEN_FEEDS = {
+    1834391: "Holstein Kiel-Bochum, 9 Feb 2025 (2-2): the feed stops a minute after kickoff, "
+             "22 events all in minute 0; Understat has no data for it either",
+}
+
+# Matches abandoned for good that WhoScored lists as finished. Their feeds
+# hold the minutes played and the minutes say how few, so they stay; the
+# pipeline's check for partial feeds (pipeline/checks.py) lets them through.
+ABANDONED = {
+    1824906: "Montpellier-Saint-Etienne, 16 Mar 2025: stopped at 59' (0-2) after flares "
+             "from the stands, not restarted",
+    1911525: "Nantes-Toulouse, 17 May 2026: stopped at 21' (0-0) by a pitch invasion, "
+             "not restarted",
+}
+
+
 def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Read one cached WhoScored match into (events, players)."""
     raw = json.loads(Path(path).read_text())
+    stem = Path(path).stem
     if raw is None:
         # A match Opta didn't cover (Rennes-Metz, 13 Aug 2023, "matchIsOpta":
         # false) has no match centre; soccerdata caches the answer as null.
-        raise NoEventData(f"WhoScored has no event data for match {Path(path).stem}")
+        raise NoEventData(f"WhoScored has no event data for match {stem}")
+    if stem.isdigit() and int(stem) in BROKEN_FEEDS:
+        raise NoEventData(f"WhoScored's feed for match {stem} is broken: {BROKEN_FEEDS[int(stem)]}")
+    if raw.get("statusCode") != FINISHED:
+        # A page read before the end is a snapshot, and soccerdata serves a
+        # cached page forever: Sassuolo-Lazio (27 Oct 2026) was cached at 68'
+        # by a refresh retried during the match.
+        raise NotFinished(f"match {stem} wasn't finished when fetched "
+                          f"(statusCode {raw.get('statusCode')}, {raw.get('elapsed')!r})")
 
     rows = []
     for e in raw.get("events", []):

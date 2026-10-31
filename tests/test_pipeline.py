@@ -42,6 +42,17 @@ def test_matches_without_values_are_counted(tmp_path):
     assert checks.matches_without_values(path, vals) == 2
 
 
+def test_hollow_and_cut_short_matches_are_found(tmp_path):
+    team = range(1, 12)
+    whole = [match_row(p, g, touches=60) for p in team for g in (1, 2, 3)]
+    hollow = [match_row(p, 4, touches=1) for p in team]                # Kiel-Bochum: 90 minutes, no events
+    cut = [match_row(p, 5, touches=45, minutes=68) for p in team]      # Sassuolo-Lazio, cached at 68'
+    path = _season(tmp_path, whole + hollow + cut)
+    found = {g: (t, m) for g, _, _, t, m in checks.partial_matches(path, known={})}
+    assert found == {4: (11, 90), 5: (495, 68)}       # 495 touches is 75% of the median: short, not hollow
+    assert [g for g, *_ in checks.partial_matches(path, known={5: "abandoned"})] == [4]
+
+
 def test_understat_coverage_is_the_share_of_minutes_joined(tmp_path):
     path = _season(tmp_path, [match_row(1, 1, minutes=90), match_row(2, 1, minutes=30)])
     join = tmp_path / "join.parquet"
@@ -81,7 +92,7 @@ def test_data_checks_block_and_the_warnings_do_not():
                                                  assets.action_values, assets.site_data, assets.live_site)
              for spec in a.check_specs}
     assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
-                     "fresh": False, "covers_95pct_of_minutes": True, "values_cover_every_match": True,
+                     "every_match_is_whole": True, "fresh": False, "covers_95pct_of_minutes": True, "values_cover_every_match": True,
                      "browser_engine_matches_python": True, "matches_football_panel": False,
                      "serves_this_export": False}
 
@@ -113,6 +124,7 @@ def stubbed(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "player_match_rows", lambda p: 300)
     monkeypatch.setattr(checks, "latest_kickoff", lambda p: date.today())
     monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 0)
+    monkeypatch.setattr(checks, "partial_matches", lambda p: [])
     monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.99})
     monkeypatch.setattr(checks, "matches_without_values", lambda m, v: 0)
     return monkeypatch, ran
@@ -143,6 +155,16 @@ def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
     result, built = _refresh()
     assert not result.success
     assert built == {"whoscored_events"}                 # written, but nothing built on it
+    assert len(ran) == 1
+
+
+def test_a_partial_feed_stops_the_refresh_before_understat(stubbed):
+    monkeypatch, ran = stubbed
+    monkeypatch.setattr(checks, "partial_matches",
+                        lambda p: [(1981056, "ITA-Serie A", "2026-10-27T17:30:00", 955, 70.0)])
+    result, built = _refresh()
+    assert not result.success
+    assert built == {"whoscored_events"}
     assert len(ran) == 1
 
 

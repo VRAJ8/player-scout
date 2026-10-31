@@ -112,6 +112,10 @@ def season_files(season: str) -> tuple[Path, Path]:
                           description="No (match, player) pair appears twice."),
         dg.AssetCheckSpec("every_league_has_matches", asset="whoscored_events", blocking=True,
                           description="All five leagues are in the season's file."),
+        dg.AssetCheckSpec("every_match_is_whole", asset="whoscored_events", blocking=True,
+                          description=f"No match's feed is hollow or cut short: its touches reach "
+                                      f"{checks.HOLLOW_SHARE:.0%} of the season's median and someone "
+                                      f"is on the pitch for {checks.FULL_LENGTH}+ minutes."),
         dg.AssetCheckSpec("fresh", asset="whoscored_events",
                           description=f"The current season's latest kickoff is within {STALE_DAYS} "
                                       "days. A warning only: an international break is longer."),
@@ -142,6 +146,18 @@ def whoscored_events(context: dg.AssetExecutionContext):
     missing = [lg for lg in LEAGUES if not leagues.get(lg)]
     yield dg.AssetCheckResult(check_name="every_league_has_matches", passed=not missing,
                               metadata={"missing": ", ".join(missing) or "none"})
+    partial = checks.partial_matches(path)
+    yield dg.AssetCheckResult(
+        check_name="every_match_is_whole", passed=not partial,
+        metadata={"partial matches": dg.MetadataValue.md("\n".join(
+                      f"- {gid} {league} {str(kickoff)[:10]}: {touches:.0f} touches, "
+                      f"longest on the pitch {longest:.0f} min"
+                      for gid, league, kickoff, touches, longest in partial) or "none"),
+                  "what to do": "If its JSON in soccerdata's cache wasn't finished, delete it and "
+                                "the match's aggregate in data/raw/events/ and re-run the ingest. "
+                                "If WhoScored's feed is the problem, list the match in "
+                                "scout/source_whoscored.py: BROKEN_FEEDS, or ABANDONED if it "
+                                "was stopped for good."})
     is_current = season == current_season()
     age = (date.today() - latest).days if latest else None
     yield dg.AssetCheckResult(

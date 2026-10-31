@@ -54,13 +54,16 @@ def ws_player(player_id: int, name: str, position: str, *, starter: bool = True,
 
 
 def write_ws_match(tmp: Path, events: list[dict], home: list[dict],
-                   away: list[dict] | None = None) -> Path:
+                   away: list[dict] | None = None, *, status: int = 6, elapsed: str = "FT",
+                   name: str = "match.json") -> Path:
+    """A cached match JSON; status 6 is WhoScored's finished (3 in play, 5 abandoned)."""
     raw = {
+        "statusCode": status, "elapsed": elapsed,
         "maxMinute": 90,
         "events": events,
         "home": {"name": "Home FC", "teamId": 1, "players": home},
         "away": {"name": "Away FC", "teamId": 2, "players": away or []},
     }
-    path = tmp / "match.json"
+    path = tmp / name
     path.write_text(json.dumps(raw))
     return path
