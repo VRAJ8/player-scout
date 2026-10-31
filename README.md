@@ -6,7 +6,9 @@
 across the Premier League, La Liga, Serie A, Bundesliga and Ligue 1, compared
 on their last 15 matches.
 
-**Live: [playslike.vercel.app](https://playslike.vercel.app)**
+**Live: [playslike.vercel.app](https://playslike.vercel.app)** ·
+**Write-up: [Player or team? What a football similarity engine actually
+measures](docs/player-or-team.md)**
 
 It's the question a recruitment department asks when a starter leaves: who
 else does the same job? Not who has similar goals and assists, but who
@@ -48,6 +50,16 @@ inverted wingers who create. It works that out from the events.
   pages with a radar, a touch heatmap,
   his matches as a web and his style season by season since 2023/24; and a
   scroll-told story of how it works.
+- **On-ball value beside style.** How much a player's actions on the ball
+  add to his team's chance of scoring, net of the ball he gives away (VAEP,
+  trained on past seasons and judged on one it never saw), per 90 over his
+  last 38 matches as a percentile within role — chosen over expected
+  threat by a side-by-side football eye test, and shown with what it can't
+  see: runs without the ball.
+- **Scouting reports, checked.** A few paragraphs on how a player plays,
+  written by an LLM from his numbers. Every number is checked against the
+  data in code and every claim by a second model; only reports that pass
+  are published, dated with the matches they were written from.
 - **A command-line tool**, and a FastAPI app for local use that picks up new
   data without a restart.
 
@@ -148,6 +160,11 @@ what's above exists because of these:
   teams to Everton. Teams are now matched by the players they share.
 - **Different results on macOS and Linux.** Two tied roles came out in a
   different order on CI, because the sort wasn't stable.
+- **Own goals counted as shots.** WhoScored flags an own goal as a shot
+  and a goal by the defender who put it in, so 133 to 148 a season went
+  down as his shots. Found by building a second parser of the same events
+  (the action table behind VAEP) and checking every count against the
+  first: 0 of 175,000 player-matches disagree now.
 - **Browser and Python, 6e-8 apart.** The in-browser engine disagreed with
   Python on 27 lists: role weights rounded to 6 decimals broke an exact slot
   tie, and 6-decimal vectors swapped two players 0.00000006 apart. Weights
@@ -155,7 +172,7 @@ what's above exists because of these:
   match.
 
 Every one of these has a test that fails if it comes back, checked by
-reintroducing the bug. 105 Python tests, the browser engine's tests and the
+reintroducing the bug. 226 Python tests, the browser engine's tests and the
 front-end build run in CI on every pull request.
 
 ## Does style travel?
@@ -182,6 +199,12 @@ into the box go with the player. Measuring passing relative to teammates
 was tried and didn't earn its place: it helped movers a little and cost
 stayers a little. The landing page shows the result, and
 `scripts/style_travel.py` prints the full report.
+
+The whole story — which traits follow the team and which the player, why
+defenders' profiles travel worst and wingers' best, two attempts to take the
+team out (one beat the benchmark and failed the eye test), and how a scout
+should read a profile — is in the write-up:
+**[Player or team?](docs/player-or-team.md)**
 
 ## Running it
 
@@ -237,6 +260,10 @@ scout/touchmap.py            touch counts on a pitch grid, for the heatmaps
 scout/site_export.py         the static bundle the site searches
 scout/travel.py              does style travel? movers against stayers, season to season
 scout/seasons.py             each completed season's profile, for the player pages
+scout/actions.py             every on-ball action in order, SPADL-style, checked against the counts
+scout/xt.py, scout/vaep.py   expected threat and VAEP, from the papers
+scout/values.py              on-ball value per player per match, for the site
+scout/reports.py             scouting reports: facts -> LLM -> checked in code and by a judge
 scripts/export_site.py       index -> web/public/data
 pipeline/                    Dagster assets + DuckDB quality checks; scripts/refresh.py runs it
 api/main.py                  FastAPI, with live reload (optional)
@@ -267,17 +294,9 @@ not affiliated with either site.
 
 ## Next
 
-- Learned player embeddings, trained against the transfer test. A
-  72-parameter learned reweighting found a player's old self in his top 5
-  about 7 points more often on held-out players -- and failed the football
-  eye test: it cut the noisy attacking output (xG, xA, big chances) that
-  makes Davies an attacking full-back, so his list lost Nuno Mendes and
-  Cancelo. Not shipped; football sense decides. (A neural network from
-  scratch did worse, and given team style as an input learned the team as
-  a shortcut.)
-- Scouting reports written by an LLM from each player's profile, with every
-  number checked against the data.
-- Action values (xT, VAEP) from the raw events, beside style.
+- On-ball value in the comparison drawer and in the scouting reports' facts.
 - More leagues — the pipeline is league-agnostic.
 - Comparable-transfer valuation: price a player off what his nearest
   neighbours sold for.
+- What events can't see: movement off the ball, which would take tracking
+  data.
