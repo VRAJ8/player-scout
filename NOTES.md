@@ -389,6 +389,15 @@ of 80-426; by chance under 1%, median rank half the pool)?
   movers, paid for by stayers, and a feature change moves every list on
   the site. This test is the yardstick for any change aimed at measuring
   the player rather than his team.
+- Re-run 31 Oct 2026 on the data after the own-goal fix, for the write-up:
+  the pooled headline holds (15 matches: stayers 22% / top 5 45% / median
+  7, movers 10% / 29% / 20; whole seasons 44% / 68% / 2 against 19% / 41% /
+  9; team pull 0.15, null 0.01). By role over whole seasons, defenders are
+  the most team-bound and wingers the least: centre-back movers find
+  themselves 5% of the time (median rank 21) against 35% (4) for stayers,
+  full-backs 15% (16) against 43% (2), strikers 21% (4) against 42% (2),
+  CMs 31% (4) against 45% (2), wingers 50% (2) against 50% (1), 20 movers.
+  The striker result in September was small numbers.
 
 ## Football reference panel (2 Oct 2026)
 
@@ -917,6 +926,10 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
    within role over the same window as style, eye-tested and split-half
    checked; (5) on the site, value beside style.
 10. A write-up: does a similarity engine measure the player or his team?
+   Drafted 31 Oct 2026: `docs/player-or-team.md` (~3,700 words) -- the
+   transfer test, where the team lives, the two attempts to take it out
+   (relative passing; learned embeddings and the Goodhart failure), the
+   football panel, VAEP's off-ball blind spot, a reading guide for scouts.
 Not planned: Kafka, Spark, Kubernetes, a feature store -- ~54k rows a
 season, updated twice a week, needs none of them.
 
