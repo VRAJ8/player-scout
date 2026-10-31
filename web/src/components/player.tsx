@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { FOCUSES } from '../data/focus'
 import { profile, useEngine, type Bucket } from '../data/hooks'
+import { useValue, type ValueState } from '../data/values'
 import type { Engine, Filters as F, Hit, PlayerRec, SearchResult } from '../engine/engine'
-import { dash, league, num, ordinal, ROLE_NAMES } from '../format'
+import { dash, league, num, ordinal, ROLE_NAMES, signed } from '../format'
 import { Bar, Counter } from './fx'
 import { HonourMark } from './Honour'
 import { EASE } from './ease'
@@ -246,6 +247,7 @@ export function CompareDrawer({ a, b, onClose, engine: given }: {
   }, [onClose])
   const feats = engine.compare(a.player_id, b.player_id)
   const sim = engine.similarity(a.player_id, b.player_id)
+  const value = [useValue(a.player_id), useValue(b.player_id)] as const
   const byGap = feats.filter((f) => f.gap != null).sort((x, y) => x.gap! - y.gap!)
   const groups = feats.reduce<Record<string, typeof feats>>((acc, f) => ((acc[f.bucket_label] ??= []).push(f), acc), {})
 
@@ -274,6 +276,7 @@ export function CompareDrawer({ a, b, onClose, engine: given }: {
           <Stat label="Set pieces" value={`${num(a.sp_ch100, 1)} · ${num(b.sp_ch100, 1)}`} detail="chances per 100 deliveries" />
         </div>
         {a.role !== b.role && <p className="note">Different roles: each is ranked against his own ({a.role} vs {b.role}).</p>}
+        <CompareValue a={value[0]} b={value[1]} />
         <h3 className="section-title">Style shape <span className="small">trait groups, percentile within role</span></h3>
         <StyleRadar a={a} b={b} />
         <h3 className="section-title">On the pitch <span className="small">touches, last 15 matches each</span></h3>
@@ -307,6 +310,26 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
   )
 }
 
+/** On-ball value side by side: each a percentile within his own role over his
+ * last 38 matches, then per 90. A player below the season floors has none. */
+function CompareValue({ a, b }: { a: ValueState; b: ValueState }) {
+  if (a.status === 'loading' || a.status === 'off' || b.status === 'loading' || b.status === 'off') return null
+  const va = a.status === 'ready' ? a.value : null
+  const vb = b.status === 'ready' ? b.value : null
+  if (!va && !vb) return null
+  return (
+    <>
+      <h3 className="section-title">On-ball value <span className="small">percentile within role, last {a.window} matches</span></h3>
+      <Pair label="Value added" a={va && va.pct / 100} b={vb && vb.pct / 100} />
+      <p className="compare-value-note muted small">
+        {va ? signed(va.per90) : dash} and {vb ? signed(vb.per90) : dash} per 90: what his actions on the ball add
+        to his team’s chance of scoring, net of the ball he gives away.
+        {(!va || !vb) && ` A dash: under 900 minutes or 10 starts in his last ${a.window} matches.`}
+      </p>
+    </>
+  )
+}
+
 function FeatureList({ title, items }: { title: string; items: { key: string; label: string; pct_a: number | null; pct_b: number | null }[] }) {
   return (
     <div>
@@ -317,7 +340,8 @@ function FeatureList({ title, items }: { title: string; items: { key: string; la
 }
 
 function Pair({ label, a, b }: { label: string; a: number | null; b: number | null }) {
-  const pa = Math.round((a ?? 0) * 100), pb = Math.round((b ?? 0) * 100)
+  // Missing is a dash, never 0.
+  const pa = a == null ? dash : Math.round(a * 100), pb = b == null ? dash : Math.round(b * 100)
   return (
     <div className="pair">
       <span className="pair-label">{label}</span>

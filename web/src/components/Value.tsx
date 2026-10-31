@@ -3,10 +3,8 @@
 // over his last 38 matches, with what it's made of. Shown in either view: it
 // holds up over a season, not over 15 matches, so it always uses 38.
 import { PARTS, useValue } from '../data/values'
-import { date, ROLE_NAMES } from '../format'
+import { date, ROLE_NAMES, signed } from '../format'
 import { Bar } from './fx'
-
-const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(2)}`
 
 export function OnBallValue({ id }: { id: number }) {
   const s = useValue(id)
