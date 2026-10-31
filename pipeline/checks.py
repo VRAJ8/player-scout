@@ -14,6 +14,14 @@ from pathlib import Path
 
 import duckdb
 
+from scout.source_whoscored import ABANDONED
+
+# A match's feed is partial when its touches fall under HOLLOW_SHARE of the
+# season's median, or nobody is on the pitch for FULL_LENGTH minutes. Over four
+# seasons no whole match fell under 0.67 of the median or ended before 88
+# minutes; the partial feeds sat at 0.01-0.27 of it, or 21-70 minutes.
+HOLLOW_SHARE = 0.5
+FULL_LENGTH = 85
 
 def _rows(sql: str, *params) -> list[tuple]:
     return duckdb.connect().execute(sql, list(params)).fetchall()
@@ -63,3 +71,20 @@ def matches_without_values(matches: Path, values: Path) -> int:
         select count(*) from (
             select distinct game_id from read_parquet(?)
             except select distinct game_id from read_parquet(?))""", str(matches), str(values))[0][0]
+
+
+def partial_matches(path: Path, known: dict[int, str] = ABANDONED) -> list[tuple]:
+    """Matches whose feed holds only part of the match, as (game_id, league,
+    kickoff, touches, longest minutes on the pitch). Hollow: Holstein
+    Kiel-Bochum's feed stopped a minute in, 13 touches against a median of
+    ~1,260, with everyone given 90 minutes. Cut short: Sassuolo-Lazio was
+    cached at 68' and never fetched again. Matches abandoned for good
+    (`known`) are short by nature and left out."""
+    rows = _rows("""
+        with m as (select game_id, any_value(league) as league, min(date) as kickoff,
+                          sum(touches) as touches, max(minutes) as longest
+                   from read_parquet(?) group by game_id)
+        select game_id, league, kickoff, touches, longest from m
+        where touches < ? * (select median(touches) from m) or longest < ?
+        order by kickoff, game_id""", str(path), HOLLOW_SHARE, FULL_LENGTH)
+    return [r for r in rows if r[0] not in known]

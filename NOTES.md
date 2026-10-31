@@ -168,7 +168,8 @@ loses nothing: every league keeps its cached JSON and the next run resumes.
 
 Ingest is headless by default (a visible Chrome window steals focus on every
 page load). `--no-headless` only if a run stalls — soccerdata can't solve a
-captcha headless. Ingest skips fixtures whose kickoff hasn't passed, and is
+captcha headless. Ingest skips fixtures whose kickoff hasn't passed, keeps no
+match WhoScored doesn't call finished (see "Partial feeds"), and is
 resumable: raw JSON cached by soccerdata, aggregates in `data/raw/events/`.
 Every run rebuilds `data/processed/player_matches_<season>.parquet` from all
 leagues' aggregates on disk, so a `--league` run never drops the others.
@@ -842,6 +843,76 @@ with a date and a source, checked before they go in: Harry Kane, Ballon d'Or
 page shows a gold badge above his name (`HonourBadge`, linking the source,
 a sheen that's off under reduced motion); a laurel mark sits beside his name
 in search and in other players' lists (`HonourMark`).
+
+## Partial feeds (31 Oct 2026)
+
+Five matches' WhoScored feeds held only part of the match, and nothing caught
+them: the ingest cached and aggregated them, and every check passed. Median
+touches per match run 1,262-1,313 a season; no whole match falls under 0.67
+of its season's median, or has nobody on the pitch for 88 minutes.
+
+- Sassuolo-Lazio (27 Oct 2026): cached mid-match. The Tuesday refresh failed
+  at 07:33 and Dagster retried it at 11:57 (Pacific); Serie A reached the
+  match at 19:02 UTC, 68' in (`statusCode` 3, `elapsed` "68'", 2-6 at the
+  time). Its kickoff had passed, which was all the ingest asked, and
+  soccerdata serves a cached page forever. 955 touches (0.73 of the median),
+  70 minutes the longest anyone played, late subs missing (Pinamonti's 14
+  minutes). Refetched alone: 2-6, 1,376 touches.
+- Rayo Vallecano-Athletic (10 Oct 2026): abandoned at 24' after fans threw
+  objects in a protest against the club's president (`statusCode` 5, "Abd");
+  cached ten days later, not mid-match. LaLiga has the rest played behind
+  closed doors, and WhoScored lists it on 9 Dec under the same game_id. 187
+  touches, starters at 24 minutes. JSON and aggregate deleted: it's out of
+  the data until it's finished, and the next run after 9 Dec fetches it.
+- Nantes-Toulouse (17 May 2026): stopped at 21' by a pitch invasion (0-0)
+  and not restarted; WhoScored lists it finished. 346 touches in 21 honest
+  minutes: kept, as abandoned.
+- Montpellier-Saint-Etienne (16 Mar 2025): stopped at 59' after flares
+  (0-2), not restarted; finished on WhoScored. 849 touches in 59 minutes:
+  kept, as abandoned.
+- Holstein Kiel-Bochum (9 Feb 2025): an ordinary 2-2 whose feed stops a
+  minute after kickoff -- 22 events, all in minute 0, its `timeStamp`
+  14:31:19 for a 14:30 kickoff; WhoScored serves the same today, so a
+  refetch can't help. `maxMinute` 0 falls back to 90, so 22 players had 90
+  minutes and 13 touches between them. Now unavailable, like Rennes-Metz:
+  its rows are out of player_matches_2425 (54,264 rows, Bundesliga 305 of 306).
+
+The guards:
+- `load_match` refuses a feed whose `statusCode` isn't 6 (`NotFinished`);
+  5,650 of the 5,651 cached feeds are 6. `elapsed` can't be used: it comes in
+  the page's language ("FT", "F", "MS", "Fim"). The ingest deletes such a
+  JSON instead of aggregating it ("not finished" in its summary line), so a
+  run after the final whistle fetches the match whole.
+- `BROKEN_FEEDS` and `ABANDONED` in `scout/source_whoscored.py`, each with
+  its reason: a broken feed is unavailable (`NoEventData`); an abandoned
+  match stays, with the minutes it lasted.
+- A blocking check on whoscored_events, `every_match_is_whole`
+  (`checks.partial_matches`): a match under half its season's median
+  touches, or with nobody on the pitch for 85 minutes, stops the refresh
+  unless it's in `ABANDONED`; its metadata says what to do. On the data
+  before the fix it found exactly these five. Touches alone would have
+  missed Sassuolo-Lazio; minutes alone, Kiel-Bochum.
+- Tests, each failing with its guard taken out: `test_source_whoscored.py`
+  (in play, abandoned, broken), `test_ingest_unfinished.py` (a fake
+  WhoScored that caches pages: the snapshot is dropped and fetched again;
+  local only, CI has no soccerdata), `test_pipeline.py` (the check on a
+  synthetic season; a partial feed stops the refresh before Understat).
+
+Eye test (2026/27 rebuilt: 404 matches; Understat re-joined from its cache,
++3 rows for the late subs; actions and values rebuilt, 0 of 12,691
+player-matches disagree): 779 of 1,981 form lists moved, 517 only in order,
+248 by one name (195 of them the 9th or 10th), 14 by two or more -- all but
+one at the four clubs. Season view: 443 of 1,564, 3 by two names. Elsewhere
+the top three similarities moved 0.0009 on average. The football panel holds
+17 of 30, the same 13 misses. Nico Williams, Berardi, Guendouzi, Rovella and
+Laurienté don't move; Iñaki Williams swaps Cutrone for Daghim; Aitor Paredes
+loses Rüdiger and van Dijk for Rúben Dias and Bozhinov, ball-playing
+centre-backs either way; Balliu gains Nacho Vidal and Adam Smith, veteran
+right-backs like him. Pinamonti moves most -- his window gained the missing
+cameo and lost an older start: Dieng, Piccoli and Barry stay, Sesko,
+Douvikas and Calvert-Lewin give way to Emersonn, Bakambu and Muniz. Peio
+Canales and Mujaid Sadick leave the index: without Rayo-Athletic's 24'
+they have under 5 starts.
 
 ## Known rough edges / next steps
 

@@ -43,7 +43,7 @@ from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
 from scout.files import write_parquet_atomic
 from scout.ingest_guard import (CAPTCHA_EXIT, CaptchaSeen, StallWatchdog, browser_killed,
                                 kill_and_flag, quit_or_kill)
-from scout.source_whoscored import aggregate_match, load_match
+from scout.source_whoscored import NotFinished, aggregate_match, load_match
 
 log = logging.getLogger(__name__)
 
@@ -294,7 +294,7 @@ def _scrape_and_aggregate(ws: "WhoScored", league: str, season: str, agg_dir: Pa
 
     # Aggregate whatever JSON we now hold.
     raws = _raw_json_paths(ws)
-    frames, built, missing = [], 0, 0
+    frames, built, missing, unfinished = [], 0, 0, 0
     for gid in game_ids:
         cached = agg_dir / f"{gid}.parquet"
         if cached.exists():
@@ -314,12 +314,19 @@ def _scrape_and_aggregate(ws: "WhoScored", league: str, season: str, agg_dir: Pa
             df.to_parquet(cached, index=False)
             frames.append(df)
             built += 1
+        except NotFinished as exc:
+            # A kickoff that has passed isn't a match that's over. soccerdata
+            # would serve this snapshot from its cache forever, so it goes,
+            # and a run after the final whistle fetches the match whole.
+            path.unlink()
+            log.warning("  %s: dropped from the cache, a later run fetches it again", exc)
+            unfinished += 1
         except Exception as exc:
             log.warning("  aggregate failed for %s: %s", gid, exc)
             missing += 1
 
-    log.info("  aggregated %d new, %d cached, %d unavailable",
-             built, len(frames) - built, missing)
+    log.info("  aggregated %d new, %d cached, %d not finished, %d unavailable",
+             built, len(frames) - built, unfinished, missing)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
