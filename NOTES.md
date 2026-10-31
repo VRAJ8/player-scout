@@ -683,7 +683,13 @@ numbers, and checked against them before anything is published.
   41 "failed" reports, each marked as tried; the store was restored, and a
   call that never reached the model (login, network, timeout: no output
   tokens) now raises TransportError and stops the run with nothing
-  recorded. `reports.json` is one file loaded
+  recorded.
+- The rewrite, 31 Oct 2026 (`--all --existing --limit 41 --jobs 3`, on the
+  subscription): 35 of 41 rewritten and published (both rounds), 4 failed
+  the judge twice and kept their 4 Oct reports (Rodri, Mata, Cabrera,
+  Tapsoba), 2 still have none; 39 live, up from 33. The first attempt hit
+  a logged-out CLI and stopped at the first call with nothing recorded, as
+  designed. `reports.json` is one file loaded
   by player pages; at full coverage (~2.5 kB a report, ~4.7 MB) it should
   be split, e.g. by player_id into buckets.
 
