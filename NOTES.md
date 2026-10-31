@@ -930,6 +930,7 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
    transfer test, where the team lives, the two attempts to take it out
    (relative passing; learned embeddings and the Goodhart failure), the
    football panel, VAEP's off-ball blind spot, a reading guide for scouts.
+   On the site at `/player-or-team` (see "Web app").
 Not planned: Kafka, Spark, Kubernetes, a feature store -- ~54k rows a
 season, updated twice a week, needs none of them.
 
@@ -939,7 +940,17 @@ The site (`web/`) is static and searches in the browser -- see "Portfolio
 site". Routes: `/` landing, `/explore`, `/player/:id` (filters and the
 comparison in the query string: `?sp=&level=&age=&n=&vs=`), `/universe` (every
 player on the style map, `?p=` selects one; `web/src/components/universe/`:
-Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests). A player page
+Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests), and
+`/player-or-team`, the write-up (`web/src/pages/Writeup.tsx`): it renders
+`docs/player-or-team.md` itself (imported `?raw`, parsed by `marked` 18.1.1,
+pinned; `web/src/data/writeup.ts`), so GitHub and the site show one text.
+The transfer test's live charts (the curve, the traits, the three
+transfers, exported from `Travel.tsx`) go where the markdown says
+`<!-- figure: name -->`; a block closed by `<!-- /figure -->` is the
+GitHub fallback the chart replaces. `web/tests/writeup.test.ts` parses the
+real file: an unknown figure, a link left pointing into the repo, or an
+unclosed marker swallowing text fails CI. A contents list follows the
+reader on wide screens; its own chunk, 25 kB gzipped. A player page
 shows his trait groups as a radar, where he touches the ball (heatmap with
 shares by third and lane), and his list as a web (`web/src/components/viz/`);
 the comparison drawer overlays both players on the radar and puts their

@@ -4,6 +4,8 @@
 // curve is how often his old self is among his k closest, for players who
 // stayed at their club and players who moved, against chance; then which
 // traits go with him, and three real transfers. Numbers from travel.json.
+// The write-up (pages/Writeup.tsx) shows the same curve, traits and
+// transfers beside the text.
 import { motion, useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -67,20 +69,15 @@ export function Travel({ meta, engine }: { meta: BundleMeta | null; engine: Engi
         <Reveal delay={0.08} className="panel travel-traits"><Traits doc={doc} meta={meta} /></Reveal>
       </div>
 
-      <ol className="travel-cases">
-        {doc.examples.map((e, i) => (
-          <Reveal as="li" key={e.kind} delay={i * 0.08} className="panel travel-case">
-            <Example e={e} engine={engine} />
-          </Reveal>
-        ))}
-      </ol>
+      <Examples doc={doc} engine={engine} />
 
       <Reveal>
         <p className="travel-note faint small">
           {doc.transitions.map((t) => t.split(' -> ').map(seasonName).join(' → ')).join(' and ')}: each
           player’s last 15 matches of each season, ranked against that season’s players, and compared within the
           role he played in both. Players who changed club during a window are left out. The engine mostly
-          measures the player, and partly his team.
+          measures the player, and partly his team.{' '}
+          <Link to="/player-or-team" className="travel-link">The full write-up: player or team? →</Link>
         </p>
       </Reveal>
     </section>
@@ -102,7 +99,7 @@ function Fact({ value, to, unit, className = '', delay, children }: {
 }
 
 /** Share of players whose old self is among their k closest, k on a log axis. */
-function Curve({ doc }: { doc: Doc }) {
+export function Curve({ doc }: { doc: Doc }) {
   const reduced = useReducedMotion()
   const kMax = doc.curve.stayer.length
   const [k, setK] = useState(1)
@@ -193,7 +190,7 @@ function Curve({ doc }: { doc: Doc }) {
 }
 
 /** Per trait group: how well this season's percentile predicts next season's. */
-function Traits({ doc, meta }: { doc: Doc; meta: BundleMeta | null }) {
+export function Traits({ doc, meta }: { doc: Doc; meta: BundleMeta | null }) {
   const reduced = useReducedMotion()
   const labels = useMemo(() => {
     const out: Record<string, string> = {}
@@ -244,6 +241,19 @@ function Traits({ doc, meta }: { doc: Doc; meta: BundleMeta | null }) {
         })}
       </ul>
     </>
+  )
+}
+
+/** Three transfers picked by rule: still himself, pulled to his new club, changed the most. */
+export function Examples({ doc, engine }: { doc: Doc; engine: Engine | null }) {
+  return (
+    <ol className="travel-cases">
+      {doc.examples.map((e, i) => (
+        <Reveal as="li" key={e.kind} delay={i * 0.08} className="panel travel-case">
+          <Example e={e} engine={engine} />
+        </Reveal>
+      ))}
+    </ol>
   )
 }
 

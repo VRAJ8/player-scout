@@ -111,6 +111,8 @@ fewer players qualify, ranked in pools of about 310):
 | · to another league | 103 | 16% | 33% | 41% | 16th |
 | by chance | | 0.3% | 1.6% | 3.2% | ~155th |
 
+<!-- figure: curve -->
+
 Four things stand out.
 
 **Both groups are far above chance.** The engine mostly measures the
@@ -165,6 +167,8 @@ correlation). A trait that belongs to the player should hold as well for
 movers as for stayers. A trait that belongs to the team should hold for
 stayers, who kept the team, and drop for movers.
 
+<!-- figure: traits -->
+
 | trait group | stayers | movers | drop |
 |---|---:|---:|---:|
 | passing volume | 0.71 | 0.46 | 0.24 |
@@ -176,6 +180,8 @@ stayers, who kept the team, and drop for movers.
 | discipline | 0.56 | 0.50 | 0.06 |
 | aerial | 0.53 | 0.48 | 0.06 |
 | defending | 0.44 | 0.39 | 0.05 |
+
+<!-- /figure -->
 
 Feature by feature, the biggest drops are pass accuracy (0.73 for stayers,
 0.43 for movers), the share of touches in the middle third (0.59 to 0.32),
@@ -203,6 +209,8 @@ and 0.07. Over whole seasons it is 0.16 against 0.02. A player who moves
 starts to look like his new teammates. Antoine Semenyo (Bournemouth to
 Manchester City) still ranks his old self 14th of 221 wingers, but the
 earlier profile his new one sits closest to is Omar Marmoush's, at City.
+
+<!-- figure: examples -->
 
 ## Trying to take the team out
 
