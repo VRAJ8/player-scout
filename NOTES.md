@@ -822,6 +822,11 @@ won't install beside pandas 2: see next steps 9).
   Olise 99th, Kimmich 99th, Pedri 98th, Kane 98th, Mbappé 98th, Haaland
   96th, Bastoni 99th, Trent 71st, Lewandowski 3rd (striker median +0.04).
   Deployed 30 Oct 2026 (parity: 28,312 answers identical).
+  The comparison drawer shows it too (31 Oct): a "Value added" row of a/b
+  bars, each player's percentile within his own role, then both per-90s;
+  a player below the season floors gets a dash, never a 0 -- and the
+  drawer's trait rows now show a missing percentile as a dash as well
+  (they drew it as 0).
 
 ## Honours (29 Oct 2026)
 

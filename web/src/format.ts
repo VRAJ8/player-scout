@@ -11,6 +11,11 @@ export function pct(v: number | null | undefined): string {
   return v === null || v === undefined ? dash : `${Math.round(v * 100)}`
 }
 
+/** +0.28, −0.09: a signed figure, with a real minus sign. */
+export function signed(v: number, digits = 2): string {
+  return `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`
+}
+
 export function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100
   return n + (s[(v - 20) % 10] || s[v] || s[0])

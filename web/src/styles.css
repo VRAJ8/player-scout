@@ -357,6 +357,7 @@ button.profile-row:hover { background: var(--accent-soft); }
 .pair-bars .bar { height: 5px; }
 .pair-nums { font-size: 0.72rem; line-height: 1.15; text-align: right; color: var(--muted); }
 .pair-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compare-value-note { margin: 6px 0 0; line-height: 1.5; }
 @media (max-width: 600px) {
   .drawer { padding: 22px 16px 40px; }
   .compare-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
