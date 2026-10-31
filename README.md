@@ -8,7 +8,8 @@ on their last 15 matches.
 
 **Live: [playslike.vercel.app](https://playslike.vercel.app)** ·
 **Write-up: [Player or team? What a football similarity engine actually
-measures](docs/player-or-team.md)**
+measures](https://playslike.vercel.app/player-or-team)** ([also on
+GitHub](docs/player-or-team.md))
 
 It's the question a recruitment department asks when a starter leaves: who
 else does the same job? Not who has similar goals and assists, but who
