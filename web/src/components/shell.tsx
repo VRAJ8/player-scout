@@ -9,6 +9,7 @@ import { EASE } from './ease'
 const LINKS = [
   { to: '/explore', label: 'Explore' },
   { to: '/universe', label: 'Universe' },
+  { to: '/player-or-team', label: 'Write-up' },
   { to: 'https://github.com/VRAJ8/player-scout', label: 'Code', external: true },
 ]
 

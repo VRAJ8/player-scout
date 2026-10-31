@@ -5,4 +5,6 @@ import { defineConfig } from 'vite'
 // them into public/) and searches in the browser. No API.
 export default defineConfig({
   plugins: [react()],
+  // The write-up page renders docs/player-or-team.md, outside web/.
+  server: { fs: { allow: ['.', '../docs'] } },
 })
