@@ -20,7 +20,12 @@ history but should not be used. Do not try to scrape around it.
 pass, tackle, take-on, aerial with x/y coordinates. We compute our own
 features from raw events — see `scout/source_whoscored.py`.
 
-**Second source: Understat, for xG/xA** (`scout/source_understat.py`). Per
+**xG and xA: our own model, from the same events (since 30 Oct 2026)** --
+`scout/shots.py`, `scout/xg.py`, `scripts/build_xg.py`; see "Own xG and xA".
+Understat supplied them before, and is kept to check ours against
+(`scripts/xg_report.py`; `SCOUT_XG=understat` runs anything on it):
+
+**Understat, the old xG/xA source** (`scout/source_understat.py`). Per
 match: every shot's xG, its assister, and its situation (open play, corner,
 set piece, direct free kick, penalty). Fetched with plain `requests` from
 two JSON endpoints -- not soccerdata's Understat reader, whose `tls_requests`
@@ -34,7 +39,8 @@ games. EPL 2025/26: 380/380 games, 100% of minutes.
 
 ```
 scripts/ingest_events.py   WhoScored -> per-match player aggregates (cached)
-scripts/ingest_understat.py Understat -> per-match xG/xA -> joined to WhoScored
+scripts/build_xg.py        every shot -> our own xG -> per-match npxG/xA (xg_own_<season>.parquet)
+scripts/ingest_understat.py Understat -> per-match xG/xA -> joined to WhoScored (comparison only)
 scout/source_whoscored.py  event JSON -> per-player per-match counts
 scout/features_events.py   rolling last-N-matches window -> per-90 + ratios
 scout/quality.py           fails loudly if features are empty/hollow
@@ -57,6 +63,8 @@ scout/actions.py           every on-ball action of a match, SPADL-style (scripts
 scout/xt.py                expected threat: what a completed pass or carry adds (scripts/xt_report.py)
 scout/vaep.py              VAEP: every action valued by its change to scoring and conceding (scripts/vaep_report.py)
 scout/values.py            on-ball value: open-play attacking VAEP per player-match (scripts/build_values.py), per 90 over the season window
+scout/shots.py             every shot with its pre-shot context and Opta's link to the assisting pass
+scout/xg.py                our own xG and xA, in Understat's columns (scripts/build_xg.py)
 scout/reports.py           scouting reports: facts -> Claude -> checked in code and by a judge
 scripts/scouting_reports.py  writes them (a few now, or everyone as one batch)
 api/main.py                FastAPI over the index (built once at startup, ~1.5 s)
@@ -104,18 +112,18 @@ web/                       React + TypeScript (Vite) front end
   takes 3.9 per 90 and rates 6th percentile. Big chances and direct free
   kicks are too thin to rate; shown as counts. Understat's set-piece xA
   looks better but is noise (split-half r 0.03); not used.
-- Understat features: npxG/90, npxG per shot (shrunk toward the role by 30
-  shots, from split-half reliability), open-play xA/90. They replace
+- xG features: npxG/90, npxG per shot (shrunk toward the role by 25
+  shots, from split-half reliability; 30 on Understat's), open-play xA/90. They replace
   goals_p90 (mostly finishing variance over 15 matches) and
   shot_assists_p90 (identical to key passes for 99.4% of players -- key
   passes had been counted twice). Penalties and set-piece xA stay out.
 - Results show npxg90 / xa90 raw beside the similarity: style and level
-  come apart. Kane's closest style match, Griezmann, has 0.37 npxG/90 to
-  Kane's 0.77. `--level [PCT]` keeps, of the 30 closest, those at PCT% (80)
+  come apart. Kane's closest style match, Griezmann, has 0.34 npxG/90 to
+  Kane's 0.62 (Oct 2026, our xG). `--level [PCT]` keeps, of the 30 closest, those at PCT% (80)
   of his npxG + open-play xA per 90: Kane -> Raphinha, Mbappé, Adeyemi,
   Lautaro. It combines with `--set-pieces` (Bruno -> Thauvin, Soulé, Dybala). For
   a player below his role's median output it says the bar is low. The
-  pipeline stops if Understat covers <95% of a season's minutes.
+  pipeline stops if xG covers <95% of a season's minutes.
 - Opta pitch is 0–100 both axes; x runs toward the opponent's goal.
 - Counts are summed across the window and divided by minutes ONCE; never
   average per-match rates.
@@ -128,7 +136,7 @@ web/                       React + TypeScript (Vite) front end
 ```bash
 source .venv/bin/activate
 python scripts/ingest_events.py --season 2627           # current season, ~15 min
-python scripts/ingest_understat.py --season 2627        # then xG/xA for the same matches
+python scripts/build_xg.py --season 2627                # then xG/xA for its shots, ~6 s
 python scripts/ingest_events.py --season 2526 --league "ESP-La Liga"   # one league, ~1 h
 python scripts/ingest_events.py --season 2526 --combine-only  # rebuild season file, no scraping
 python scripts/ingest_events.py --season 2526 --reaggregate   # after a parser change, no scraping
@@ -213,8 +221,8 @@ Scraper hardening (`scripts/ingest_events.py`, `scout/ingest_guard.py`):
 to date, each knowing what it depends on:
 
 ```
-whoscored_events [season] -> understat_xg [season] ----> site_data -> live_site
- ingest_events.py --parallel 3   ingest_understat.py      export_site.py    vercel build
+whoscored_events [season] -> own_xg [season] ---------> site_data -> live_site
+ ingest_events.py --parallel 3   build_xg.py              export_site.py    vercel build
                           \---> action_values [season] -/  --parity          + deploy
                                  build_actions.py, build_values.py
 ```
@@ -234,13 +242,17 @@ whoscored_events [season] -> understat_xg [season] ----> site_data -> live_site
 - Checks run inside each step on what it wrote, in SQL over the parquet
   files with DuckDB (`pipeline/checks.py`). Blocking -- a failure stops
   everything downstream: one row per (match, player), all five leagues
-  present, Understat covers 95%+ of minutes (the index's own floor), the
-  browser engine matches Python on every answer. Warnings only: the
+  present, no match's feed hollow or cut short (see "Partial feeds"), own xG
+  for every match with a shot and the shots table counting
+  each player's shots as the style pipeline does (since 30 Oct 2026; before,
+  Understat covering 95%+ of minutes), the browser engine matches Python on
+  every answer. Warnings only: the
   current season's latest kickoff within 10 days (an international break is
-  two weeks), the football panel (see below) keeping `warn_below` of its
+  two weeks), a season's npxG within three square roots of its non-penalty
+  goals, the football panel (see below) keeping `warn_below` of its
   expectations, the live site serving the export just deployed.
-- Retries: the ingest once after 5 min (it resumes from its cache), Understat
-  twice after 2 min.
+- Retries: the ingest once after 5 min (it resumes from its cache); own xG
+  none, being local (Understat's fetch had two, 2 min apart).
 - Jobs: `refresh` (one season: events, xG, checked export) and `deploy`
   (live_site): `scripts/refresh.py --deploy` runs both, the UI either.
   The deploy retries twice, a minute apart: Vercel has answered "Not
@@ -326,6 +338,9 @@ whoscored_events [season] -> understat_xg [season] ----> site_data -> live_site
 
 ## Does style travel? (1 Oct 2026)
 
+(Measured on Understat's xG, the source until 30 Oct 2026; re-run on ours
+under "Own xG and xA": stayers the same, movers a point better.)
+
 `scripts/style_travel.py`: the index built on 2024/25 alone and on 2025/26
 alone, each from a player's last 15 matches, ranked against that season's
 players. Of 1,148 players in both, compared where the main role held: 658
@@ -390,7 +405,7 @@ of 80-426; by chance under 1%, median rank half the pool)?
   movers, paid for by stayers, and a feature change moves every list on
   the site. This test is the yardstick for any change aimed at measuring
   the player rather than his team.
-- Re-run 31 Oct 2026 on the data after the own-goal fix, for the write-up:
+- Re-run 30 Oct 2026 on the data after the own-goal fix, for the write-up:
   the pooled headline holds (15 matches: stayers 22% / top 5 45% / median
   7, movers 10% / 29% / 20; whole seasons 44% / 68% / 2 against 19% / 41% /
   9; team pull 0.15, null 0.01). By role over whole seasons, defenders are
@@ -685,7 +700,7 @@ numbers, and checked against them before anything is published.
   call that never reached the model (login, network, timeout: no output
   tokens) now raises TransportError and stops the run with nothing
   recorded.
-- The rewrite, 31 Oct 2026 (`--all --existing --limit 41 --jobs 3`, on the
+- The rewrite, 30 Oct 2026 (`--all --existing --limit 41 --jobs 3`, on the
   subscription): 35 of 41 rewritten and published (both rounds), 4 failed
   the judge twice and kept their 4 Oct reports (Rodri, Mata, Cabrera,
   Tapsoba), 2 still have none; 39 live, up from 33. The first attempt hit
@@ -829,11 +844,99 @@ won't install beside pandas 2: see next steps 9).
   Olise 99th, Kimmich 99th, Pedri 98th, Kane 98th, Mbappé 98th, Haaland
   96th, Bastoni 99th, Trent 71st, Lewandowski 3rd (striker median +0.04).
   Deployed 30 Oct 2026 (parity: 28,312 answers identical).
-  The comparison drawer shows it too (31 Oct): a "Value added" row of a/b
+  The comparison drawer shows it too (30 Oct): a "Value added" row of a/b
   bars, each player's percentile within his own role, then both per-90s;
   a player below the season floors gets a dash, never a 0 -- and the
   drawer's trait rows now show a missing percentile as a dash as well
   (they drew it as 0).
+
+## Own xG and xA (30 Oct 2026)
+
+Understat covers only the top five leagues, and the engine needs its npxG,
+npxG per shot and open-play xA -- so it can't go where clubs actually scout
+(Eredivisie, Portugal, the Championship). Our own, from the events:
+
+- Shots table (`scout/shots.py`): every shot with what's known before it's
+  struck -- distance and the angle between the posts, body part, Opta's
+  situation (one of seven on every shot), first touch, volley, individual
+  play -- and the pass that set it up: Opta links an assisted shot to it
+  (RelatedEventId, numbered within the shooting team), 70% of shots, never
+  to the shooter; its type (cross, through ball, lay-off, corner...) and
+  where it started. Nothing after the strike (where it went, blocked), and
+  Opta's BigChance flag kept out as an analyst's call made knowing the
+  outcome. Shots per player per match agree with the style pipeline's in
+  162,000 player-matches but 1.
+- Model (`scout/xg.py`): gradient boosting, penalties one rate (0.795).
+  Trained on 2023/24-2024/25, on 2025/26 (`scripts/xg_report.py`): AUC
+  0.777, Brier 14% better than the base rate, calibrated (10.1% predicted,
+  9.9% scored; deciles in order). The assist adds a little (0.771 without);
+  direct free kicks are poorly predicted (AUC 0.56 on 1,166). Per player
+  against Understat (900+ minutes): npxG/90 r 0.983, open-play xA/90 0.950,
+  npxG per shot 0.933. Understat's totals run ~15% above the goals scored
+  (npxG 5,006 for ~4,300 non-penalty goals); ours 4,388.
+- Steadier: split-half reliability within role is higher than Understat's
+  in every role, for both (DMs' npxG 0.36 -> 0.52, strikers' xA 0.35 ->
+  0.48).
+- `scripts/build_xg.py` writes `xg_own_<season>.parquet`, each season
+  valued by a model that never saw it (the other completed seasons; the
+  current one by all of them): every season's npxG within 3% of its goals.
+  `SCOUT_XG=own` (or `load_matches(xg="own")`) runs anything on it.
+- Eye test (`scripts/own_xg_eye_test.py`), the engine on each: 8.4 of each
+  top 10 kept, 82% keep 8+, 73% the same first name. Kane and Rice 10/10;
+  Haaland, Lewandowski, Mbappé, Olise, Saka, Trent, van Dijk, Wirtz 9;
+  Bruno 8; Pedri 7 (loses de Jong, Fagioli, Koke; gains Kimmich,
+  Guendouzi, Fofana). Centre-backs move most (8.0): their npxG is mostly
+  set-piece headers, where the models differ most.
+- Football panel 17 -> 14 of 30, three near-misses: de Jong #11 for Pedri
+  (limit 10), Grimaldo #12 for Davies (10), Marquinhos #28 for van Dijk (20).
+- Transfer test: stayers the same (22%, median 7), movers a little better
+  (10% -> 11%, top 10 38% -> 40%, median 20 -> 19). And the features travel
+  with the player far better -- rank correlation across seasons, stayers /
+  movers: npxG/90 0.41 / 0.29 on Understat, 0.42 / 0.35 ours; npxG per shot
+  0.31 / 0.19 and 0.30 / 0.25; open-play xA 0.32 / 0.22 and 0.34 / 0.32.
+  Part of Understat's xA was the team.
+- The per-90s the site shows would change scale: ours are calibrated to
+  goals, Understat's run high (Kane 0.82 -> 0.62 npxG/90, Olise's xA 0.36
+  -> 0.27). Percentiles don't care; a reader who knows Understat's numbers
+  will notice.
+- Switching is the prerequisite for any new league: percentiles pool the
+  leagues within a role, so every league needs the same source.
+
+Switched 30 Oct 2026, Vraj's call (`XG_SOURCE` defaults to "own"):
+
+- The npxG-per-shot prior re-estimated the same way (split-half within
+  role, three completed seasons): 22-27 shots on ours at 20, 40 and 60+
+  shots, 26-31 on Understat's (which had given 30). Ours is a little
+  steadier, so 25. The panel is 14 of 30 at either.
+- Pipeline: `own_xg` [season] replaces `understat_xg`, after the ingest
+  (`build_xg.py --season`, ~6 s: it trains on the completed seasons each
+  time). Blocking: every match with a shot has xG, and the shots table
+  counts each player's shots as the style pipeline does (shots by players
+  missing from the line-up -- the Monza player, 2024/25 -- counted apart).
+  Warning: a season's npxG within three square roots of its non-penalty
+  goals (2023/24 to 2026/27: -0.2, +2.0, -1.6, +0.2). Understat is no longer
+  fetched by the refresh. The API's live reload watches `xg_own_*`.
+- The coverage check skips a match without a shot: there's nothing to
+  value. Holstein Kiel-Bochum (9 Feb 2025), whose feed stops in the first
+  minute, was the one such match; it and the other partial feeds found then
+  have since been dealt with (see "Partial feeds").
+- The eye test with each source on its own prior: unchanged, 8.4 of 10
+  kept. Rúben Dias (5/10) gains Saliba, Upamecano, Tah, Christensen,
+  Bastoni for Jaquez, Amenda, Bozhinov.
+- Transfer test on ours (`style_travel.py`, both changes of season): 15
+  matches, stayers 22% / top 5 45% / median 7, movers 11% / 29% / 19 (were
+  10% / 29% / 20); whole seasons 43% / 68% / 2 and 20% / 40% / 9 (were 44%
+  and 19%). By role over seasons: centre-back movers 8% (were 5%), wingers
+  45% against stayers' 51%. Shooting travels better (movers 0.35 -> 0.38),
+  creation too (0.30 -> 0.32). The write-up's numbers follow; its two
+  experiments (team-adjusted passing, learned embeddings) ran on Understat
+  and say so.
+- Scouting reports: `reports.key` now includes the xG source, recorded as
+  `xg` on each report (one without it: Understat). Every report quotes npxG
+  and xA, so all 41 are due a rewrite (`--all --existing`); until then the
+  published ones stand, dated.
+- The site credits our model for xG and xA (footer, universe, the
+  pipeline story); `value_eye_test.py` reads the engine's source.
 
 ## Honours (29 Oct 2026)
 
@@ -896,9 +999,10 @@ The guards:
   (in play, abandoned, broken), `test_ingest_unfinished.py` (a fake
   WhoScored that caches pages: the snapshot is dropped and fetched again;
   local only, CI has no soccerdata), `test_pipeline.py` (the check on a
-  synthetic season; a partial feed stops the refresh before Understat).
+  synthetic season; a partial feed stops the refresh before xG).
 
-Eye test (2026/27 rebuilt: 404 matches; Understat re-joined from its cache,
+Eye test, run on Understat's xG, which the committed code still used then
+(2026/27 rebuilt: 404 matches; Understat re-joined from its cache,
 +3 rows for the late subs; actions and values rebuilt, 0 of 12,691
 player-matches disagree): 779 of 1,981 form lists moved, 517 only in order,
 248 by one name (195 of them the 9th or 10th), 14 by two or more -- all but
@@ -1008,7 +1112,7 @@ Roadmap (1 Oct 2026), in order -- each piece solves a measured problem:
    within role over the same window as style, eye-tested and split-half
    checked; (5) on the site, value beside style.
 10. A write-up: does a similarity engine measure the player or his team?
-   Drafted 31 Oct 2026: `docs/player-or-team.md` (~3,700 words) -- the
+   Drafted 30 Oct 2026: `docs/player-or-team.md` (~3,700 words) -- the
    transfer test, where the team lives, the two attempts to take it out
    (relative passing; learned embeddings and the Goodhart failure), the
    football panel, VAEP's off-ball blind spot, a reading guide for scouts.
@@ -1091,13 +1195,13 @@ move). `web/` keeps everything a view depends on in the URL
 
 No restart after an ingest: every `SCOUT_RELOAD_SECONDS` (default 60, 0 =
 off) the API checks the files it loads (`player_matches_*.parquet`,
-`understat_join_*.parquet`), and when they change rebuilds the index in the
+`xg_own_*.parquet`), and when they change rebuilds the index in the
 background and swaps it in. The ingest scripts write those files atomically
 (`scout/files.py`), so a reload never reads half a file. A rebuild that fails
 keeps the last good index serving and shows why in `/api/meta` as
-`reload_error` -- expected between `ingest_events.py` and
-`ingest_understat.py` for the same matches, when Understat coverage is below
-95%; it clears when the join lands. `loaded_at` in `/api/meta` says when the
+`reload_error` -- expected between `ingest_events.py` and `build_xg.py`
+for the same matches, when xG coverage is below 95%; it clears when the xG
+lands. `loaded_at` in `/api/meta` says when the
 index being served was built.
 
 ## Portfolio site

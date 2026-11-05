@@ -50,7 +50,7 @@ from api.main import LAST_N, MIN_MINUTES, MIN_STARTS, SEASON_MINUTES, SEASON_N, 
 from scout import reports
 from scout.config import DATA_PROCESSED
 from scout.features_events import build
-from scout.pipeline_events import load_matches
+from scout.pipeline_events import XG_SOURCE, load_matches
 
 SITE = ROOT / "web" / "public" / "data"
 STORE = DATA_PROCESSED / "reports.json"
@@ -206,7 +206,7 @@ class Cli:
 
 def record(f: dict, report, problems: list[str], reply: Reply | None, *, attempts: int, cost: float,
            via: str, batch: bool = False) -> dict:
-    return {"player": f["player"]["name"], "key": reports.key(f), "prompt": reports.PROMPT_VERSION,
+    return {"player": f["player"]["name"], "key": reports.key(f), "xg": XG_SOURCE, "prompt": reports.PROMPT_VERSION,
             "facts": f, "report": report, "problems": problems, "judge": None,
             "attempts": attempts, "model": reply.model if reply else None,
             "usage": reply.usage if reply else None, "cost": round(cost, 5),
@@ -323,7 +323,8 @@ def stale(ctx: Context, store: dict) -> dict[int, tuple[dict, list[str] | None]]
         rec = store.get(str(pid))
         if rec is not None and (rec.get("rewrite") or {}).get("key") == reports.key(f):
             continue          # a rewrite at these very facts already failed; the old report stands
-        if rec is None or reports.key(rec["facts"]) != reports.key(f):
+        # a report that doesn't say was written on Understat's xG (all before the switch)
+        if rec is None or reports.key(rec["facts"], rec.get("xg", "understat")) != reports.key(f):
             out[pid] = (f, None)
         elif not reports.published(rec) and rec.get("rounds", 1) < ROUNDS:
             out[pid] = (rec["facts"], problems_of(rec))

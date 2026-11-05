@@ -7,21 +7,21 @@ from pathlib import Path
 
 import pandas as pd
 
-from scout.features_events import COUNT_COLS, MEAN_COLS, UNDERSTAT_COLS
+from scout.features_events import COUNT_COLS, MEAN_COLS, XG_COLS
 
 
 def match_row(player_id: int, game: int, *, player: str | None = None,
               position: str = "MC", minutes: float = 90.0, team: str = "Team A",
               **counts) -> dict:
     """One WhoScored player-match row, every count zero unless given."""
-    row = {c: 0.0 for c in COUNT_COLS + UNDERSTAT_COLS}
+    row = {c: 0.0 for c in COUNT_COLS + XG_COLS}
     row.update({c: 50.0 for c in MEAN_COLS})
     row.update({
         "player_id": player_id, "player": player or f"Player {player_id}",
         "team": team, "league": "TST-League", "age": 25,
         "game_id": game, "date": f"2026-01-{game:02d}T15:00:00",
         "position": position, "minutes": minutes,
-        "us_covered": minutes,
+        "xg_covered": minutes,
     })
     row.update(counts)
     return row

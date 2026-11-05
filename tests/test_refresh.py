@@ -55,14 +55,14 @@ def test_new_data_goes_live(refresher, disk):
 
 
 def test_a_failed_rebuild_keeps_the_old_index_and_says_why(refresher, disk):
-    # Between a WhoScored ingest and its Understat join, coverage is low and
-    # the pipeline refuses the data.
+    # Between a WhoScored ingest and its xG rebuild, coverage is low and the
+    # pipeline refuses the data.
     disk.version = 2
-    disk.fail_next = DataQualityError("[quality] Understat covers only 82.0% of 2627 minutes.\nRerun ...")
+    disk.fail_next = DataQualityError("[quality] own xG covers only 82.0% of 2627 minutes.\nRun ...")
     assert refresher.check() is False
     assert refresher.state.index.version == 1
     assert refresher.state.meta["reload_error"] == \
-        "DataQualityError: [quality] Understat covers only 82.0% of 2627 minutes."
+        "DataQualityError: [quality] own xG covers only 82.0% of 2627 minutes."
     refresher.check()
     assert disk.calls == 1                     # same files: not retried
 
@@ -71,7 +71,7 @@ def test_the_next_change_retries_and_clears_the_error(refresher, disk):
     disk.version = 2
     disk.fail_next = DataQualityError("low coverage")
     refresher.check()
-    disk.version = 3                           # the Understat join lands
+    disk.version = 3                           # the xG lands
     assert refresher.check() is True
     assert refresher.state.index.version == 3
     assert "reload_error" not in refresher.state.meta
@@ -83,14 +83,16 @@ def test_signature_tracks_the_files_the_api_reads(tmp_path):
     after = data_signature(tmp_path)
     assert after != before and after[0][0] == "player_matches_2627.parquet"
     # Files the API doesn't read, and in-flight temp files, don't count.
-    pd.DataFrame({"a": [1]}).to_parquet(tmp_path / "understat_matches_2627.parquet")
+    pd.DataFrame({"a": [1]}).to_parquet(tmp_path / "understat_join_2627.parquet")    # no longer read
     (tmp_path / ".player_matches_2627.parquet.tmp").write_bytes(b"partial")
     assert data_signature(tmp_path) == after
+    write_parquet_atomic(pd.DataFrame({"a": [1]}), tmp_path / "xg_own_2627.parquet")    # the xG it reads
+    assert data_signature(tmp_path) != after
 
 
 def test_atomic_write_leaves_no_temp_file(tmp_path):
-    path = tmp_path / "understat_join_2627.parquet"
+    path = tmp_path / "xg_own_2627.parquet"
     write_parquet_atomic(pd.DataFrame({"a": [1, 2]}), path)
     write_parquet_atomic(pd.DataFrame({"a": [3]}), path)
     assert pd.read_parquet(path)["a"].tolist() == [3]
-    assert [p.name for p in tmp_path.iterdir()] == ["understat_join_2627.parquet"]
+    assert [p.name for p in tmp_path.iterdir()] == ["xg_own_2627.parquet"]

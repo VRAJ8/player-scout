@@ -1,7 +1,7 @@
 """The pipeline as Dagster assets: what the project produces, and in what order.
 
     whoscored_events [season]   scripts/ingest_events.py        -> player_matches_<season>.parquet
-    understat_xg     [season]   scripts/ingest_understat.py     -> understat_join_<season>.parquet
+    own_xg           [season]   scripts/build_xg.py             -> xg_own_<season>.parquet
     action_values    [season]   scripts/build_actions.py,       -> actions_<season>.parquet,
                                 scripts/build_values.py            values_<season>.parquet
     site_data                   scripts/export_site.py --parity -> web/public/data/*.json
@@ -15,7 +15,7 @@ stall watchdog, none of which belongs inside the orchestrator -- and Dagster
 checks what they wrote. A failed blocking check stops everything downstream,
 so bad data never reaches the site.
 
-The ingest and value assets are partitioned by season: one slice of the asset per
+The ingest, xG and value assets are partitioned by season: one slice of the asset per
 season, built and checked on its own. A refresh builds the current season's
 slice; a backfill is choosing older ones. Season is fine-grained enough
 because the ingest skips matches it has already fetched -- re-running a
@@ -36,7 +36,6 @@ import requests
 from pipeline import checks
 from scout.config import DATA_PROCESSED, LEAGUES, ROOT
 from scout.ingest_guard import CAPTCHA_EXIT
-from scout.pipeline_events import MIN_UNDERSTAT_COVERAGE
 
 FIRST_SEASON = "2324"          # the earliest season ingested
 SITE_URL = "https://playslike.vercel.app"
@@ -96,7 +95,7 @@ def run(context: dg.AssetExecutionContext, cmd: list[str], log_name: str, cwd: P
 
 def season_files(season: str) -> tuple[Path, Path]:
     return (DATA_PROCESSED / f"player_matches_{season}.parquet",
-            DATA_PROCESSED / f"understat_join_{season}.parquet")
+            DATA_PROCESSED / f"xg_own_{season}.parquet")
 
 
 @dg.asset(
@@ -169,31 +168,44 @@ def whoscored_events(context: dg.AssetExecutionContext):
 @dg.asset(
     partitions_def=SEASONS,
     deps=[whoscored_events],
-    group_name="ingest",
+    group_name="values",
     kinds={"python", "parquet"},
-    retry_policy=dg.RetryPolicy(max_retries=2, delay=120),     # a network call: retry sooner
     check_specs=[
-        dg.AssetCheckSpec("covers_95pct_of_minutes", asset="understat_xg", blocking=True,
-                          description="The join matches 95%+ of the season's WhoScored minutes, "
-                                      "the floor the index builds on."),
+        dg.AssetCheckSpec("xg_covers_every_match", asset="own_xg", blocking=True,
+                          description="Every match in the season's player-match file has xG, so "
+                                      "no window rates a match as goalless."),
+        dg.AssetCheckSpec("shots_agree_with_style_counts", asset="own_xg", blocking=True,
+                          description="The shots table counts each player's shots in each match "
+                                      "as the style pipeline does: the same JSON, read twice."),
+        dg.AssetCheckSpec("calibrated", asset="own_xg",
+                          description="The season's npxG and non-penalty goals agree within three "
+                                      "times chance (the square root of npxG). A warning: a "
+                                      "season can run hot or cold."),
     ],
 )
-def understat_xg(context: dg.AssetExecutionContext):
-    """Every shot's xG and its assister from Understat, joined to the WhoScored rows."""
+def own_xg(context: dg.AssetExecutionContext):
+    """Every shot of the season valued by our own xG model (trained on the
+    other completed seasons, never this one), summed per player per match as
+    npxG and, for the passer who set it up, xA."""
     season = context.partition_key
-    log = run(context, [sys.executable, "scripts/ingest_understat.py", "--season", season],
-              f"understat_{season}")
-    coverage = checks.understat_coverage(*season_files(season))
-    yield dg.MaterializeResult(metadata={
-        "minutes covered": round(coverage["all"], 4),
-        "per league": dg.MetadataValue.json(
-            {lg: round(v, 4) for lg, v in sorted(coverage.items()) if lg != "all"}),
-        "log": dg.MetadataValue.path(str(log)),
-    })
-    yield dg.AssetCheckResult(check_name="covers_95pct_of_minutes",
-                              passed=coverage["all"] >= MIN_UNDERSTAT_COVERAGE,
-                              metadata={"coverage": round(coverage["all"], 4),
-                                        "floor": MIN_UNDERSTAT_COVERAGE})
+    log = run(context, [sys.executable, "scripts/build_xg.py", "--season", season], f"xg_{season}")
+    matches, path = season_files(season)
+    shots = DATA_PROCESSED / f"shots_{season}.parquet"
+    npxg, goals = checks.xg_against_goals(shots, path)
+    yield dg.MaterializeResult(metadata={"npxG": round(npxg, 1), "non-penalty goals": goals,
+                                         "file": dg.MetadataValue.path(str(path)),
+                                         "log": dg.MetadataValue.path(str(log))})
+    missing = checks.matches_without_xg(matches, path)
+    yield dg.AssetCheckResult(check_name="xg_covers_every_match", passed=missing == 0,
+                              metadata={"matches without xG": missing})
+    disagree, unlisted = checks.shots_against_style(matches, shots)
+    yield dg.AssetCheckResult(check_name="shots_agree_with_style_counts", passed=disagree == 0,
+                              metadata={"player-matches that disagree": disagree,
+                                        "shots by players not in a line-up": unlisted})
+    z = (goals - npxg) / max(npxg, 1.0) ** 0.5
+    yield dg.AssetCheckResult(check_name="calibrated", severity=dg.AssetCheckSeverity.WARN,
+                              passed=abs(z) <= 3,
+                              metadata={"goals minus npxG, in square roots of npxG": round(z, 2)})
 
 
 @dg.asset(
@@ -223,7 +235,7 @@ def action_values(context: dg.AssetExecutionContext):
 
 
 @dg.asset(
-    deps=[understat_xg, action_values],   # every season: the index, set pieces and seasons read them all
+    deps=[own_xg, action_values],   # every season: the index, set pieces and seasons read them all
     group_name="site",
     kinds={"python", "json"},
     check_specs=[
@@ -314,7 +326,7 @@ def live_site(context: dg.AssetExecutionContext):
 # A refresh: the current season's new matches, their xG and values, and a checked export.
 # Deploying is its own job, so a person (or --deploy) decides when the site changes.
 refresh_job = dg.define_asset_job(
-    "refresh", selection=dg.AssetSelection.assets(whoscored_events, understat_xg, action_values, site_data),
+    "refresh", selection=dg.AssetSelection.assets(whoscored_events, own_xg, action_values, site_data),
     partitions_def=SEASONS,
     description="New matches for one season, their xG and action values, and a site export "
                 "checked against Python.")

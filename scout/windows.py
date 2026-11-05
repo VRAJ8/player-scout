@@ -18,7 +18,7 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from scout.features_events import (COUNT_COLS, MEAN_COLS, ROLE_GROUPS, UNDERSTAT_COLS,
+from scout.features_events import (COUNT_COLS, MEAN_COLS, ROLE_GROUPS, XG_COLS,
                                    bucket_map, derive, feature_columns)
 
 WINDOW = 10            # matches per spell: ~40% of a season, enough to show a style
@@ -42,7 +42,7 @@ def spells(matches: pd.DataFrame, window: int = WINDOW) -> pd.DataFrame:
     df = df[df.groupby(KEYS)["game_id"].transform("size") >= min(MIN_LEFTOVER, window)]
     df["started"] = df["position"].notna() & (df["position"] != "Sub")
 
-    counts = [c for c in COUNT_COLS + UNDERSTAT_COLS if c in df.columns]
+    counts = [c for c in COUNT_COLS + XG_COLS if c in df.columns]
     agg = {c: "sum" for c in counts + ["minutes", "started"]}
     agg.update({c: "mean" for c in MEAN_COLS if c in df.columns})
     agg.update({"game_id": "size", "date": ["min", "max"]})

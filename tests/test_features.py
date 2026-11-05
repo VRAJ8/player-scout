@@ -51,8 +51,8 @@ def test_xg_per_shot_is_shrunk_toward_the_role():
 
 def test_understat_per_90_uses_only_covered_minutes():
     # 0.5 npxG in the one match Understat covered; the other match is missing.
-    df = matches([match_row(1, 1, np_xg=0.5, us_covered=90),
-                  match_row(1, 2, np_xg=0.0, us_covered=0)])
+    df = matches([match_row(1, 1, np_xg=0.5, xg_covered=90),
+                  match_row(1, 2, np_xg=0.0, xg_covered=0)])
     w = derive(rolling_window(df))
     assert w.loc[0, "np_xg_p90"] == pytest.approx(0.5)
 

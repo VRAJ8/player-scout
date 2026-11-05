@@ -21,7 +21,7 @@ from scout.pipeline_events import build_index
 from scout.quality import DataQualityError
 from scout.search import BUCKET_LABELS, POOL, search
 
-SP_KEY = ("\nnpxg90 / xa90: non-penalty xG and open-play xA per 90 (Understat), "
+SP_KEY = ("\nnpxg90 / xa90: non-penalty xG and open-play xA per 90 (our own model), "
           "shown for level; similarity is style\n"
           "sp_90: set-piece deliveries per 90 (corners, attacking-third free kicks)  "
           "sp_ch100: chances created per 100 deliveries, rated on every ingested season "

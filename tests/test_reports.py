@@ -181,6 +181,7 @@ def test_the_key_ignores_drift_but_not_what_the_report_rests_on(facts):
     moved = copy.deepcopy(facts)
     moved["closest"][0], moved["closest"][1] = moved["closest"][1], moved["closest"][0]
     assert reports.key(moved) != reports.key(facts)
+    assert reports.key(facts, "understat") != reports.key(facts, "own")     # npxG and xA all change
 
 
 def test_cost_halves_in_a_batch_and_cache_reads_are_cheap():
@@ -328,7 +329,7 @@ def test_the_key_ignores_the_instructions(facts, monkeypatch):
 
 
 def test_a_report_the_judge_failed_gets_one_more_round_with_its_errors(script, facts):
-    judged = {"facts": facts, "report": {}, "problems": [], "rounds": 1,
+    judged = {"facts": facts, "report": {}, "problems": [], "rounds": 1, "xg": script.XG_SOURCE,
               "judge": {"problems": [{"quote": "q", "issue": "a rank read as a rate", "severity": "error"},
                                      {"quote": "m", "issue": "loose", "severity": "minor"}]}}
     assert script.problems_of(judged) == ['"q": a rank read as a rate']
@@ -338,6 +339,8 @@ def test_a_report_the_judge_failed_gets_one_more_round_with_its_errors(script, f
     assert script.stale(ctx, {"1000": {**judged, "rounds": 2}}) == {}          # no third round
     published = {**judged, "judge": {"problems": []}}
     assert script.stale(ctx, {"1000": published}) == {}
+    # written on another source's xG (or before the record said: Understat's), it's rewritten
+    assert script.stale(ctx, {"1000": {**published, "xg": "elsewhere"}}) == {1000: (facts, None)}
 
 
 def test_set_pieces_are_named_only_in_their_own_section(facts):
