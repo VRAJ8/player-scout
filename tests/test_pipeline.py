@@ -53,13 +53,35 @@ def test_hollow_and_cut_short_matches_are_found(tmp_path):
     assert [g for g, *_ in checks.partial_matches(path, known={5: "abandoned"})] == [4]
 
 
-def test_understat_coverage_is_the_share_of_minutes_joined(tmp_path):
-    path = _season(tmp_path, [match_row(1, 1, minutes=90), match_row(2, 1, minutes=30)])
-    join = tmp_path / "join.parquet"
-    pd.DataFrame({"game_id": [1], "player_id": [1], "np_xg": [0.3]}).to_parquet(join)
-    cov = checks.understat_coverage(path, join)
-    assert cov["all"] == pytest.approx(90 / 120)
-    assert cov["ENG-Premier League"] == pytest.approx(90 / 120)
+def test_matches_without_xg_are_counted(tmp_path):
+    path = _season(tmp_path, [match_row(1, 10, shots=1), match_row(1, 11, shots=2), match_row(2, 12, shots=1),
+                              match_row(1, 13)])                 # no shot: nothing to value
+    xg = tmp_path / "xg.parquet"
+    pd.DataFrame({"game_id": [10, 12], "player_id": [1, 2], "np_xg": [0.3, 0.1]}).to_parquet(xg)
+    assert checks.matches_without_xg(path, xg) == 1
+
+
+def _shots(tmp_path, rows):
+    """(game, player, goal, situation) -> a shots table on disk."""
+    path = tmp_path / "shots.parquet"
+    pd.DataFrame(rows, columns=["game_id", "player_id", "goal", "situation"]).to_parquet(path)
+    return path
+
+
+def test_shots_are_counted_against_the_style_pipeline(tmp_path):
+    path = _season(tmp_path, [match_row(1, 10, shots=2), match_row(2, 10, shots=1), match_row(3, 10)])
+    shots = _shots(tmp_path, [(10, 1, False, "open_play"), (10, 1, True, "open_play"),
+                              (10, 99, False, "open_play")])      # 99 isn't in the line-up
+    # player 2's shot is missing from the table: one disagreement; 99's shot is set apart
+    assert checks.shots_against_style(path, shots) == (1, 1)
+
+
+def test_xg_is_set_against_non_penalty_goals(tmp_path):
+    shots = _shots(tmp_path, [(10, 1, True, "open_play"), (10, 1, True, "penalty"), (10, 2, False, "corner")])
+    xg = tmp_path / "xg.parquet"
+    pd.DataFrame({"game_id": [10, 10], "player_id": [1, 2], "np_xg": [0.6, 0.2]}).to_parquet(xg)
+    npxg, goals = checks.xg_against_goals(shots, xg)
+    assert npxg == pytest.approx(0.8) and goals == 1
 
 
 # --- seasons -----------------------------------------------------------------------
@@ -83,16 +105,18 @@ def _selected(job_name):
 
 
 def test_refresh_stops_short_of_deploying():
-    assert _selected("refresh") == {"whoscored_events", "understat_xg", "action_values", "site_data"}
+    assert _selected("refresh") == {"whoscored_events", "own_xg", "action_values", "site_data"}
     assert _selected("deploy") == {"live_site"}
 
 
 def test_data_checks_block_and_the_warnings_do_not():
-    specs = {spec.name: spec.blocking for a in (assets.whoscored_events, assets.understat_xg,
+    specs = {spec.name: spec.blocking for a in (assets.whoscored_events, assets.own_xg,
                                                  assets.action_values, assets.site_data, assets.live_site)
              for spec in a.check_specs}
     assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
-                     "every_match_is_whole": True, "fresh": False, "covers_95pct_of_minutes": True, "values_cover_every_match": True,
+                     "every_match_is_whole": True, "fresh": False,
+                     "xg_covers_every_match": True, "shots_agree_with_style_counts": True,
+                     "calibrated": False, "values_cover_every_match": True,
                      "browser_engine_matches_python": True, "matches_football_panel": False,
                      "serves_this_export": False}
 
@@ -125,7 +149,9 @@ def stubbed(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "latest_kickoff", lambda p: date.today())
     monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 0)
     monkeypatch.setattr(checks, "partial_matches", lambda p: [])
-    monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.99})
+    monkeypatch.setattr(checks, "matches_without_xg", lambda m, x: 0)
+    monkeypatch.setattr(checks, "shots_against_style", lambda m, s: (0, 0))
+    monkeypatch.setattr(checks, "xg_against_goals", lambda s, x: (1000.0, 1010))
     monkeypatch.setattr(checks, "matches_without_values", lambda m, v: 0)
     return monkeypatch, ran
 
@@ -143,13 +169,13 @@ def test_a_clean_refresh_builds_every_asset(stubbed):
     result, built = _refresh()
     assert result.success
     season = assets.current_season()
-    assert built == {"whoscored_events", "understat_xg", "action_values", "site_data"}
+    assert built == {"whoscored_events", "own_xg", "action_values", "site_data"}
     assert ran[0] == f"whoscored_{season}" and ran[-1] == "site_data"
-    assert set(ran[1:-1]) == {f"understat_{season}", f"actions_{season}", f"values_{season}"}
+    assert set(ran[1:-1]) == {f"xg_{season}", f"actions_{season}", f"values_{season}"}
     assert ran.index(f"actions_{season}") < ran.index(f"values_{season}")
 
 
-def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
+def test_duplicated_rows_stop_the_refresh_before_xg(stubbed):
     monkeypatch, ran = stubbed
     monkeypatch.setattr(checks, "duplicate_player_matches", lambda p: 3)
     result, built = _refresh()
@@ -158,7 +184,7 @@ def test_duplicated_rows_stop_the_refresh_before_understat(stubbed):
     assert len(ran) == 1
 
 
-def test_a_partial_feed_stops_the_refresh_before_understat(stubbed):
+def test_a_partial_feed_stops_the_refresh_before_xg(stubbed):
     monkeypatch, ran = stubbed
     monkeypatch.setattr(checks, "partial_matches",
                         lambda p: [(1981056, "ITA-Serie A", "2026-10-27T17:30:00", 955, 70.0)])
@@ -168,12 +194,29 @@ def test_a_partial_feed_stops_the_refresh_before_understat(stubbed):
     assert len(ran) == 1
 
 
-def test_thin_understat_coverage_stops_the_export(stubbed):
+def test_xg_behind_the_matches_stops_the_export(stubbed):
     monkeypatch, ran = stubbed
-    monkeypatch.setattr(checks, "understat_coverage", lambda m, j: {"all": 0.90})
+    monkeypatch.setattr(checks, "matches_without_xg", lambda m, x: 3)
     result, built = _refresh()
     assert not result.success
     assert "site_data" not in built and "site_data" not in ran
+
+
+def test_shots_that_disagree_with_the_style_counts_stop_the_export(stubbed):
+    monkeypatch, ran = stubbed
+    monkeypatch.setattr(checks, "shots_against_style", lambda m, s: (4, 0))
+    result, built = _refresh()
+    assert not result.success
+    assert "site_data" not in built and "site_data" not in ran
+
+
+def test_a_season_running_hot_warns_but_does_not_stop(stubbed):
+    monkeypatch, _ = stubbed
+    monkeypatch.setattr(checks, "xg_against_goals", lambda s, x: (1000.0, 1200))    # 6.3 square roots
+    result, built = _refresh()
+    assert result.success and "site_data" in built
+    cal = [e for e in result.get_asset_check_evaluations() if e.check_name == "calibrated"]
+    assert cal and not cal[0].passed
 
 
 def test_values_behind_the_matches_stop_the_export(stubbed):

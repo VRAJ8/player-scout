@@ -32,7 +32,7 @@ const CASES: Case[] = [
     stat: '99.4%', unit: 'identical', title: 'Counted twice',
     saw: 'Shot assists and key passes both fed the model.',
     was: 'They were the same number for 99.4% of players, so one trait counted double.',
-    now: 'Shot assists are out, and Understat’s open-play xA is in. A test keeps it that way.',
+    now: 'Shot assists are out, and open-play xA is in. A test keeps it that way.',
   },
   {
     stat: '6/10', unit: 'set-piece takers', title: 'The set-piece cluster',

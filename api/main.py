@@ -73,7 +73,7 @@ def load(window: int = LAST_N, min_minutes: int = MIN_MINUTES, min_starts: int =
 def data_signature(directory: Path = DATA_PROCESSED) -> tuple:
     """The files load() reads, as (name, size, mtime): changes when an ingest writes."""
     files = sorted(directory.glob("player_matches_*.parquet")) + \
-        sorted(directory.glob("understat_join_*.parquet"))
+        sorted(directory.glob("xg_own_*.parquet"))
     return tuple((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in files)
 
 
@@ -82,9 +82,9 @@ class Refresher:
 
     A rebuild that fails leaves the last good index serving and records why
     in meta["reload_error"]. That is expected between a WhoScored ingest and
-    its Understat join: new matches have no xG yet, coverage drops under
-    95% and the pipeline refuses the data. A signature that failed isn't
-    retried until the files change again (the join, usually).
+    its xG rebuild (scripts/build_xg.py): new matches have no xG yet,
+    coverage drops under 95% and the pipeline refuses the data. A signature
+    that failed isn't retried until the files change again (the xG, usually).
     """
 
     def __init__(self, state, loaded: tuple, loader=None, signature=None):

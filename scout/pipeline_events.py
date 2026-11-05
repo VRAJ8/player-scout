@@ -11,6 +11,7 @@ cosine nearest neighbours.
 from __future__ import annotations
 
 import logging
+import os
 
 import numpy as np
 import pandas as pd
@@ -24,13 +25,21 @@ from scout.similarity import ScoutIndex
 
 log = logging.getLogger(__name__)
 
-# The join matches every EPL 2025/26 minute; a gap beyond a stray match or two
-# means Understat hasn't been ingested for new matches, or the join broke.
-MIN_UNDERSTAT_COVERAGE = 0.95
+# xG and xA must cover this share of a season's minutes. Our own cover every
+# match they were built after, so a gap means new matches were ingested
+# without rebuilding them (scripts/build_xg.py); for Understat, that it
+# wasn't ingested for them or the join broke.
+MIN_XG_COVERAGE = 0.95
+# Where xG and xA come from: "own" -- scout/xg.py, from the same events
+# (scripts/build_xg.py -> xg_own_<season>.parquet), since 30 Oct 2026 -- or
+# "understat", for comparison (SCOUT_XG=understat), which covers only the
+# top five leagues.
+XG_SOURCE = os.environ.get("SCOUT_XG", "own")
 
 
-def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
-    """Read every player-match file we have, newest season last."""
+def load_matches(seasons: list[str] | None = None, xg: str | None = None) -> pd.DataFrame:
+    """Read every player-match file we have, newest season last, with xG and
+    xA from `xg` ("understat" or "own"; default XG_SOURCE)."""
     seasons = seasons or ["2526", "2627"]
     frames = []
     for season in seasons:
@@ -38,7 +47,7 @@ def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
         if not path.exists():
             log.warning("no event data for %s", season)
             continue
-        df = attach_understat(pd.read_parquet(path), season)
+        df = attach_xg(pd.read_parquet(path), season, xg)
         frames.append(df)
         log.info("%s: %d player-match rows from %d matches",
                  season, len(df), df["game_id"].nunique())
@@ -49,12 +58,44 @@ def load_matches(seasons: list[str] | None = None) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def attach_xg(df: pd.DataFrame, season: str, source: str | None = None) -> pd.DataFrame:
+    """np_xg, np_shots, xa_open (and the rest) onto the WhoScored rows, from
+    XG_SOURCE unless `source` says otherwise."""
+    source = source or XG_SOURCE
+    if source == "own":
+        return attach_own_xg(df, season)
+    if source != "understat":
+        raise ValueError(f"unknown xG source {source!r}: 'understat' or 'own'")
+    return attach_understat(df, season)
+
+
+def attach_own_xg(df: pd.DataFrame, season: str) -> pd.DataFrame:
+    """Our own xG and xA (scripts/build_xg.py), in Understat's columns. Built
+    from the same JSON as the rows, so every match is covered: a player-match
+    with no shot and no assist is 0, and `xg_covered` is all his minutes."""
+    path = DATA_PROCESSED / f"xg_own_{season}.parquet"
+    if not path.exists():
+        raise DataQualityError(f"[quality] no own xG for {season}. Run: python scripts/build_xg.py")
+    own = pd.read_parquet(path)
+    cols = ["np_xg", "np_shots", "pen_xg", "xa_open", "xa_sp"]
+    df = df.merge(own, on=["game_id", "player_id"], how="left")
+    covered = df["game_id"].isin(set(own["game_id"]))
+    df[cols] = df[cols].where(df[cols].notna() | ~covered.to_numpy()[:, None], 0.0)
+    df["xg_covered"] = df["minutes"].where(covered, 0.0)
+    share = df["xg_covered"].sum() / df["minutes"].sum()
+    if share < MIN_XG_COVERAGE:
+        raise DataQualityError(
+            f"[quality] own xG covers only {share:.1%} of {season} minutes. "
+            f"Run: python scripts/build_xg.py --season {season}")
+    return df
+
+
 def attach_understat(df: pd.DataFrame, season: str) -> pd.DataFrame:
     """Join Understat's xG/xA onto the WhoScored rows, and check the coverage.
 
-    `us_covered` is the WhoScored minutes of rows Understat matched: the
-    Understat per-90s divide by it, so a missing match never reads as a
-    goalless 90 minutes.
+    `xg_covered` is the WhoScored minutes of rows Understat matched: the
+    xG per-90s divide by it, so a missing match never reads as a goalless
+    90 minutes.
     """
     path = DATA_PROCESSED / f"understat_join_{season}.parquet"
     if not path.exists():
@@ -64,11 +105,11 @@ def attach_understat(df: pd.DataFrame, season: str) -> pd.DataFrame:
         )
     us = pd.read_parquet(path).drop(columns=["us_player_id", "us_minutes"])
     df = df.merge(us, on=["game_id", "player_id"], how="left")
-    df["us_covered"] = df["minutes"].where(df["np_xg"].notna(), 0.0)
+    df["xg_covered"] = df["minutes"].where(df["np_xg"].notna(), 0.0)
 
-    covered = df["us_covered"].sum() / df["minutes"].sum()
+    covered = df["xg_covered"].sum() / df["minutes"].sum()
     log.info("%s: Understat covers %.1f%% of minutes", season, 100 * covered)
-    if covered < MIN_UNDERSTAT_COVERAGE:
+    if covered < MIN_XG_COVERAGE:
         raise DataQualityError(
             f"[quality] Understat covers only {covered:.1%} of {season} minutes. "
             f"Rerun python scripts/ingest_understat.py --season {season} after the "

@@ -25,6 +25,7 @@ import re
 import pandas as pd
 
 from scout.features_events import FEATURE_SPEC
+from scout.pipeline_events import XG_SOURCE
 from scout.search import BUCKET_LABELS, LABELS, compare, percentiles, search, xgi
 from scout.similarity import ScoutIndex
 
@@ -327,13 +328,16 @@ def judge_request(f: dict, report: dict, *, model: str = MODEL, ttl: str | None 
             "output_config": {"effort": EFFORT, "format": {"type": "json_schema", "schema": JUDGE_SCHEMA}}}
 
 
-def key(f: dict) -> str:
+def key(f: dict, xg: str = XG_SOURCE) -> str:
     """What a report rests on. When it changes the report is rewritten; until
     then it stands, dated, like a scout's: percentiles drift a point or two
     every matchday, and rewriting 1,865 reports twice a week for that would
     cost more than the rest of the project. Not the instructions: a report
-    that passed its checks stays good when they improve."""
-    core = {"role": f["player"]["role"], "club": f["player"]["club"],
+    that passed its checks stays good when they improve. `xg` is whose
+    expected goals the facts' output came from: a report written on another
+    source's quotes npxG and xA his page no longer shows (Understat's ran
+    ~15% above ours)."""
+    core = {"xg": xg, "role": f["player"]["role"], "club": f["player"]["club"],
             "high": sorted(t["trait"] for t in f["standouts"]["high"]),
             "low": sorted(t["trait"] for t in f["standouts"]["low"]),
             "closest": [p["player_id"] for p in f["closest"][:5]],
