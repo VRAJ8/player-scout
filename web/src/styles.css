@@ -113,6 +113,8 @@ html.lenis, html.lenis body { height: auto; }
   .nav-link { padding: 8px 10px; }
   .brand-text { display: none; }
 }
+/* five links don't fit a phone; the footer links the code too */
+@media (max-width: 480px) { .nav-link.external { display: none; } }
 
 .page { min-height: 100vh; padding-top: 96px; }
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
@@ -839,3 +841,91 @@ a:focus-visible .web-hit { stroke: var(--accent); stroke-width: 1.5; }
 .writeup-figure .travel-cases { margin: 0; }
 .writeup-figure-note { margin: 12px 0 0; }
 .writeup-figure .travel-traits h3 { margin: 0; }
+
+/* Blind Scout (/daily): the universe as a game board. From 1000px the map
+   fills the page and the file and the board float over it; below that the
+   page scrolls, with the map last. */
+.page.daily { padding: 84px var(--gutter) 24px; display: flex; flex-direction: column; gap: 14px; }
+.daily-map { position: relative; order: 1; height: min(92vw, 460px); scroll-margin-top: 84px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.daily-map .universe-canvas { touch-action: pan-y; cursor: pointer; }
+.daily-side { background: rgba(12, 18, 15, 0.86); }
+.daily-title { font-size: clamp(2.2rem, 4vw, 3rem); letter-spacing: -0.035em; font-weight: 700; margin: 8px 0 10px; }
+.daily-lede { color: var(--muted); font-size: 0.95rem; max-width: 42ch; }
+.daily-guess { margin-top: 16px; }
+.daily-hint { margin-top: 8px; }
+.daily-board-title { margin: 22px 0 10px; }
+.daily-board .daily-board-title:first-child { margin-top: 0; }
+.daily-rule { margin-top: 12px; }
+.daily-credit { position: absolute; bottom: 8px; z-index: 2; font-size: 0.7rem; color: var(--faint); pointer-events: none; }
+.daily-pick { position: absolute; bottom: 40px; z-index: 6; display: flex; justify-content: center; pointer-events: none; }
+.daily-pick-card {
+  pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 999px; max-width: 100%;
+  background: rgba(16, 22, 19, 0.95); border: 1px solid var(--border-hi); box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+}
+.daily-pick-card .btn { padding: 8px 14px; font-size: 0.86rem; white-space: nowrap; }
+.daily-pick-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.daily-pick-name strong { font-family: var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daily-pick-x { width: 28px; height: 28px; flex: none; border-radius: 50%; color: var(--muted); font-size: 1.15rem; line-height: 1; }
+.daily-pick-x:hover { color: var(--text); }
+
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.board-row {
+  --heat: var(--border-hi);
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center;
+  padding: 8px 12px 9px; border-radius: var(--radius-sm); background: var(--surface-hi); border-left: 3px solid var(--heat);
+}
+.board-row.empty { background: none; border: 1px dashed var(--border); padding: 5px 12px; }
+.board-n { color: var(--faint); font-size: 0.78rem; }
+.board-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.board-name { font-weight: 600; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-sub { font-size: 0.72rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-score { font-family: var(--display); font-weight: 600; font-size: 1.15rem; color: var(--heat); }
+.board-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.board-bar span { display: block; height: 100%; background: var(--heat); transform-origin: left; }
+.board-verdict { grid-column: 1 / -1; font-size: 0.76rem; color: var(--muted); }
+
+.dossier { margin-top: 22px; }
+.dossier-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--border-hi); }
+.dossier-label { font-family: var(--display); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.dossier-name { font-family: var(--display); font-size: 1.15rem; }
+.redact {
+  display: inline-block; width: 190px; max-width: 60%; height: 1.15em; border-radius: 3px;
+  background: repeating-linear-gradient(-45deg, #24332c 0 6px, #18231e 6px 12px);
+}
+.redact.short { width: 96px; }
+.clue { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.clue:last-child { border-bottom: 0; padding-bottom: 0; }
+.clue-title { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; line-height: 1.3; }
+.clue-body { position: relative; }
+.clue-wipe {
+  position: absolute; inset: -4px; z-index: 2; transform-origin: right; border-radius: 4px;
+  background: repeating-linear-gradient(-45deg, #24332c 0 6px, #18231e 6px 12px);
+}
+.clue-sealed { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.clue-big { font-family: var(--display); font-size: 1.2rem; font-weight: 600; }
+.clue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.clue-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
+
+.file-result { padding-bottom: 6px; }
+.daily-to-map { display: inline-block; margin-top: 12px; color: var(--accent); }
+.stamp {
+  display: inline-block; padding: 3px 12px; border: 2px solid currentColor; border-radius: 6px; rotate: -3deg;
+  font-family: var(--display); font-size: 0.9rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent);
+}
+.stamp.closed { color: var(--danger); }
+.file-result-name { font-size: 1.9rem; letter-spacing: -0.03em; font-weight: 700; margin: 12px 0 4px; }
+.file-result-line { margin-top: 10px; }
+.file-result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.file-result-actions .btn { padding: 10px 16px; font-size: 0.9rem; }
+.file-result-next { margin-top: 12px; }
+.file-result-next a { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (min-width: 1000px) {
+  .page.daily { padding: 0; height: 100svh; min-height: 0; display: block; position: relative; overflow: hidden; }
+  .daily-map { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; overflow: visible; }
+  .daily-map .universe-canvas { touch-action: none; cursor: grab; }
+  .daily-to-map { display: none; }
+  .daily-side, .daily-board { position: absolute; top: 76px; z-index: 5; overflow-y: auto; overscroll-behavior: contain; }
+  .daily-side { bottom: 20px; left: var(--gutter); width: 440px; }
+  .daily-board { right: var(--gutter); width: 340px; max-height: calc(100svh - 96px); background: rgba(12, 18, 15, 0.86); }
+}

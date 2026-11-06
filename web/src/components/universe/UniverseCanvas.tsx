@@ -21,6 +21,9 @@ export type HoverInfo = { p: PlayerRec; x: number; y: number }
 /** Screen space, in px from each edge, that overlays cover. */
 export type Insets = { top: number; right: number; bottom: number; left: number }
 
+/** A player picked out in a colour, named, with the rest of the map still lit. */
+export type Mark = { id: number; color: string }
+
 type Pt = { p: PlayerRec; bx: number; by: number; delay: number }
 
 type Props = {
@@ -35,12 +38,16 @@ type Props = {
   focus: Insets
   onSelect: (id: number | null) => void
   onHover: (h: HoverInfo | null) => void
+  marks?: Mark[]
+  /** No zoom or pan, so a phone can scroll past the map. */
+  still?: boolean
 }
 
 const INTRO_MS = 1900
 const ACCENT = '#3cf0a0'
+const NO_MARKS: Mark[] = []
 
-export function UniverseCanvas({ players, hidden, selected, matches, camera, fit, focus: focusInsets, onSelect, onHover }: Props) {
+export function UniverseCanvas({ players, hidden, selected, matches, camera, fit, focus: focusInsets, onSelect, onHover, marks = NO_MARKS, still }: Props) {
   const reduced = useReducedMotion()
   const canvas = useRef<HTMLCanvasElement>(null)
   const pts = useRef<Pt[]>([])
@@ -53,8 +60,8 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
   const frame = useRef(0)
   const hover = useRef<Pt | null>(null)
   // The latest props, for the draw loop and pointer handlers.
-  const live = useRef({ hidden, selected, matches, reduced, focus: focusInsets })
-  live.current = { hidden, selected, matches, reduced, focus: focusInsets }
+  const live = useRef({ hidden, selected, matches, marks, reduced, focus: focusInsets })
+  live.current = { hidden, selected, matches, marks, reduced, focus: focusInsets }
   // The player the camera was last sent to, until the viewer pans or zooms:
   // a re-layout (a font landing late, a resize) re-aims at him rather than
   // leaving the camera pointed where the dots used to be.
@@ -66,10 +73,12 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
     const ctx = c.getContext('2d')!
     const { w, h, dpr } = size.current
     const { k, x: tx, y: ty } = t.current
-    const { hidden, selected, matches, reduced } = live.current
+    const { hidden, selected, matches, marks, reduced } = live.current
     const now = performance.now()
     const elapsed = reduced ? Infinity : now - start.current
     const matchSet = new Set(matches)
+    const markColor = new Map(marks.map((m) => [m.id, m.color]))
+    const marked = marks.length ? pts.current.filter((q) => markColor.has(q.p.player_id)) : []
     const focus = selected != null
     const { x: cx, y: cy } = origin.current
 
@@ -161,6 +170,32 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
       ctx.shadowBlur = 0
     }
 
+    // marks: a pool of their colour on the map, then the dot on top
+    ctx.globalCompositeOperation = 'lighter'
+    for (const q of marked) {
+      const [x, y] = pos(q)
+      const color = markColor.get(q.p.player_id)!
+      const reach = Math.max(30, r * 11)
+      const g = ctx.createRadialGradient(x, y, 0, x, y, reach)
+      g.addColorStop(0, withAlpha(color, 0.5 * grow(q)))
+      g.addColorStop(1, withAlpha(color, 0))
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(x, y, reach, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    for (const q of marked) {
+      const [x, y] = pos(q)
+      ctx.fillStyle = markColor.get(q.p.player_id)!
+      ctx.beginPath()
+      ctx.arc(x, y, r * 1.9, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#edf5f1'
+      ctx.lineWidth = 1.4
+      ctx.stroke()
+    }
+
     // selection pulse
     if (sel) {
       const [x, y] = pos(sel)
@@ -213,6 +248,7 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
       label(sel, true)
       for (const q of pts.current) if (matchSet.has(q.p.player_id) && !hidden.has(q.p.role)) label(q, true)
     }
+    for (const q of marked) if (q.p.player_id !== selected && !matchSet.has(q.p.player_id)) label(q, true)
     if (k >= 4 && elapsed > INTRO_MS && !focus) {
       let n = 0
       for (const q of pts.current) {
@@ -315,6 +351,7 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
 
   // zoom and pan
   useEffect(() => {
+    if (still) return
     const c = canvas.current!
     const z = d3zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([0.7, 14])
@@ -326,9 +363,9 @@ export function UniverseCanvas({ players, hidden, selected, matches, camera, fit
     zoomer.current = z
     select(c).call(z).on('dblclick.zoom', null)
     return () => { select(c).on('.zoom', null) }
-  }, [redraw])
+  }, [redraw, still])
 
-  useEffect(() => { redraw() }, [hidden, selected, matches, reduced, redraw])
+  useEffect(() => { redraw() }, [hidden, selected, matches, marks, reduced, redraw])
 
   // camera moves requested by the page
   useEffect(() => {

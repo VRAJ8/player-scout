@@ -2,15 +2,20 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { findPlayers, useEngine } from '../data/hooks'
-import type { PlayerRec } from '../engine/engine'
+import type { Engine, PlayerRec } from '../engine/engine'
 import { league } from '../format'
 import { EASE } from './ease'
 import { HonourMark } from './Honour'
 
-type Props = { compact?: boolean; autoFocus?: boolean; placeholder?: string; onPick?: (p: PlayerRec) => void }
+type Props = {
+  compact?: boolean; autoFocus?: boolean; placeholder?: string; onPick?: (p: PlayerRec) => void
+  /** Search this index rather than the site's 15-match one. */
+  index?: Engine
+}
 
-export function SearchBox({ compact, autoFocus, placeholder = 'Search any player — try “Pedri”', onPick }: Props) {
-  const engine = useEngine()
+export function SearchBox({ compact, autoFocus, placeholder = 'Search any player — try “Pedri”', onPick, index }: Props) {
+  const form = useEngine()
+  const engine = index ?? form
   const navigate = useNavigate()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)

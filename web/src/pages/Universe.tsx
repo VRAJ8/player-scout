@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { EASE } from '../components/ease'
 import { Bar, SplitWords } from '../components/fx'
@@ -8,6 +8,7 @@ import { Page } from '../components/shell'
 import { useTitle } from '../components/title'
 import { ROLE_COLORS, ROLE_ORDER, ROLE_PLURAL } from '../components/universe/roles'
 import { UniverseCanvas, type Camera, type HoverInfo, type Insets } from '../components/universe/UniverseCanvas'
+import { useMedia } from '../components/useMedia'
 import { useData, useEngine } from '../data/hooks'
 import { league, ROLE_NAMES } from '../format'
 
@@ -236,16 +237,5 @@ export default function Universe() {
         </div>
       )}
     </Page>
-  )
-}
-
-function useMedia(query: string) {
-  return useSyncExternalStore(
-    (cb) => {
-      const m = window.matchMedia(query)
-      m.addEventListener('change', cb)
-      return () => m.removeEventListener('change', cb)
-    },
-    () => window.matchMedia(query).matches,
   )
 }

@@ -32,6 +32,10 @@ inverted wingers who create. It works that out from the events.
   closest style match is Antoine Griezmann, who produces half his goal
   threat (0.34 npxG per 90 to 0.62). Results show npxG and open-play xA per
   90, and `--level` keeps only those at his output.
+- **Blind Scout, a daily game.** One hidden player a day, a scouting file with
+  the name blacked out. Name anyone and the engine says how close that
+  player's style is; every wrong guess unseals another clue and glows on the
+  style map. Eight guesses, no server: it's the search, played in the browser.
 - **Set pieces, measured properly.** Who takes set pieces is the coach's
   call, so it's kept out of the style match and shown separately — as duty
   (deliveries per 90, this season and last) and quality (chances per 100
@@ -274,6 +278,7 @@ scripts/export_site.py       index -> web/public/data
 pipeline/                    Dagster assets + DuckDB quality checks; scripts/refresh.py runs it
 api/main.py                  FastAPI, with live reload (optional)
 web/src/engine/              the search, ported to TypeScript
+web/src/game/                Blind Scout's rules, its hidden players and a viewer's saved games
 web/                         React + TypeScript site (Vite, Motion, GSAP, d3)
 tests/                       pytest, on synthetic data
 ```

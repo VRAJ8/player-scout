@@ -11,6 +11,7 @@ const Explore = lazy(() => import('./pages/Explore'))
 const Player = lazy(() => import('./pages/Player'))
 const Universe = lazy(() => import('./pages/Universe'))
 const Writeup = lazy(() => import('./pages/Writeup'))
+const Daily = lazy(() => import('./pages/Daily'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 // Pages cross-fade on route changes -- including from one player to another,
@@ -27,6 +28,7 @@ function AnimatedRoutes() {
           <Route path="/universe" element={<Universe />} />
           <Route path="/player/:id" element={<Player />} />
           <Route path="/player-or-team" element={<Writeup />} />
+          <Route path="/daily" element={<Daily />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

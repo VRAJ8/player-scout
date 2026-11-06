@@ -9,6 +9,7 @@ import { EASE } from './ease'
 const LINKS = [
   { to: '/explore', label: 'Explore' },
   { to: '/universe', label: 'Universe' },
+  { to: '/daily', label: 'Daily' },
   { to: '/player-or-team', label: 'Write-up' },
   { to: 'https://github.com/VRAJ8/player-scout', label: 'Code', external: true },
 ]
@@ -52,7 +53,7 @@ export function Nav() {
       <nav className="nav-links" aria-label="Main">
         {LINKS.map((l) =>
           l.external ? (
-            <a key={l.to} className="nav-link" href={l.to} target="_blank" rel="noreferrer">{l.label} ↗</a>
+            <a key={l.to} className="nav-link external" href={l.to} target="_blank" rel="noreferrer">{l.label} ↗</a>
           ) : (
             <NavLink key={l.to} to={l.to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               {({ isActive }) => (
@@ -81,8 +82,8 @@ export function Footer() {
   const data = useData()
   const { pathname } = useLocation()
   const meta = data.meta
-  // The universe is a full-screen map with its own credit line.
-  if (pathname === '/universe') return null
+  // The universe and the daily game are full-screen maps with their own credit line.
+  if (pathname === '/universe' || pathname === '/daily') return null
   return (
     <footer className="footer">
       <span>

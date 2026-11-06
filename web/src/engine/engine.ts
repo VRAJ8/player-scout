@@ -132,6 +132,17 @@ export class Engine {
     return picks.sort((a, b) => a.order - b.order).map((p) => p.hit).slice(0, n)
   }
 
+  /** Everyone else in a role, closest to this player's row there first: the
+   * ranking find() takes its slice of. Null if he has no row in that role. */
+  ranked(id: number, group: string): { id: number; similarity: number }[] | null {
+    const me = this.byPlayer.get(id)?.find((r) => r.group === group)
+    if (!me) return null
+    return this.byGroup.get(group)!
+      .filter((g) => g.id !== id)
+      .map((g) => ({ id: g.id, similarity: cosine(me, g) }))
+      .sort((a, b) => b.similarity - a.similarity)
+  }
+
   /** Squared per-feature multipliers for a focus (squared: both sides are scaled). */
   private focusScale(focus: string): Float64Array {
     if (!this.meta.features.some((f) => f.bucket === focus)) throw new Error(`unknown focus: ${focus}`)
