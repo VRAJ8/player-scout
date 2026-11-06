@@ -933,8 +933,11 @@ Switched 30 Oct 2026, Vraj's call (`XG_SOURCE` defaults to "own"):
   and say so.
 - Scouting reports: `reports.key` now includes the xG source, recorded as
   `xg` on each report (one without it: Understat). Every report quotes npxG
-  and xA, so all 41 are due a rewrite (`--all --existing`); until then the
-  published ones stand, dated.
+  and xA, so all 41 were due a rewrite. Done 5 Nov 2026 (`--all --existing
+  --limit 41 --jobs 3`, both rounds, on the subscription; ~$8.80 at API prices,
+  not billed): 35 published on our xG, 40 live in all, up from 39. Five failed
+  the judge twice and keep their Understat-era reports, dated (Rodri, Mbappé,
+  Doekhi, van Hecke, Deman); Saliba still has none.
 - The site credits our model for xG and xA (footer, universe, the
   pipeline story); `value_eye_test.py` reads the engine's source.
 
