@@ -32,6 +32,15 @@ def agg(tmp_path):
     return aggregate_match(events_df, players_df).set_index("player_id")
 
 
+def test_a_penalty_shootout_is_not_play(tmp_path):
+    kick = ws_event(P1, 1, "Goal", x=88, shot=True, goal=True, quals=("Penalty",))
+    shootout = {**kick, "period": {"value": 5, "displayName": "PenaltyShootout"}}
+    extra_time = {**kick, "period": {"value": 3, "displayName": "FirstPeriodOfExtraTime"}}
+    path = write_ws_match(tmp_path, [extra_time, shootout, shootout], [ws_player(P1, "One", "FW")])
+    row = aggregate_match(*load_match(path)).set_index("player_id").loc[P1]
+    assert row["shots"] == 1 and row["goals"] == 1 and row["touches"] == 1
+
+
 def test_unused_substitute_is_dropped_and_minutes_follow_subs(agg):
     assert P4 not in agg.index
     assert agg.loc[P1, "minutes"] == 90

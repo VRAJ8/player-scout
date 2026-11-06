@@ -34,7 +34,7 @@ import dagster as dg
 import requests
 
 from pipeline import checks
-from scout.config import DATA_PROCESSED, LEAGUES, ROOT
+from scout.config import DATA_PROCESSED, ROOT, leagues_in
 from scout.ingest_guard import CAPTCHA_EXIT
 
 FIRST_SEASON = "2324"          # the earliest season ingested
@@ -110,7 +110,7 @@ def season_files(season: str) -> tuple[Path, Path]:
         dg.AssetCheckSpec("one_row_per_player_match", asset="whoscored_events", blocking=True,
                           description="No (match, player) pair appears twice."),
         dg.AssetCheckSpec("every_league_has_matches", asset="whoscored_events", blocking=True,
-                          description="All five leagues are in the season's file."),
+                          description="Every league the season should hold is in its file."),
         dg.AssetCheckSpec("every_match_is_whole", asset="whoscored_events", blocking=True,
                           description=f"No match's feed is hollow or cut short: its touches reach "
                                       f"{checks.HOLLOW_SHARE:.0%} of the season's median and someone "
@@ -142,7 +142,7 @@ def whoscored_events(context: dg.AssetExecutionContext):
     dupes = checks.duplicate_player_matches(path)
     yield dg.AssetCheckResult(check_name="one_row_per_player_match", passed=dupes == 0,
                               metadata={"duplicated pairs": dupes})
-    missing = [lg for lg in LEAGUES if not leagues.get(lg)]
+    missing = [lg for lg in leagues_in(season) if not leagues.get(lg)]
     yield dg.AssetCheckResult(check_name="every_league_has_matches", passed=not missing,
                               metadata={"missing": ", ".join(missing) or "none"})
     partial = checks.partial_matches(path)
@@ -181,6 +181,9 @@ def whoscored_events(context: dg.AssetExecutionContext):
                           description="The season's npxG and non-penalty goals agree within three "
                                       "times chance (the square root of npxG). A warning: a "
                                       "season can run hot or cold."),
+        dg.AssetCheckSpec("calibrated_in_each_league", asset="own_xg",
+                          description="The same, league by league: the season's total can hide "
+                                      "one running hot behind one running cold. A warning."),
     ],
 )
 def own_xg(context: dg.AssetExecutionContext):
@@ -206,6 +209,11 @@ def own_xg(context: dg.AssetExecutionContext):
     yield dg.AssetCheckResult(check_name="calibrated", severity=dg.AssetCheckSeverity.WARN,
                               passed=abs(z) <= 3,
                               metadata={"goals minus npxG, in square roots of npxG": round(z, 2)})
+    by_league = {lg: round((g - x) / max(x, 1.0) ** 0.5, 2)
+                 for lg, (x, g) in checks.xg_against_goals_by_league(shots, path).items()}
+    yield dg.AssetCheckResult(check_name="calibrated_in_each_league", severity=dg.AssetCheckSeverity.WARN,
+                              passed=all(abs(z) <= 3 for z in by_league.values()),
+                              metadata={"goals minus npxG, in square roots of npxG": dg.MetadataValue.json(by_league)})
 
 
 @dg.asset(

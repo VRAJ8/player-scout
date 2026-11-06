@@ -55,6 +55,15 @@ LEAGUES = {
     # "USA-Major League Soccer": {"name": "MLS",           "country": "USA",         "tier": 1, "strength": 0.70},
 }
 
+
+def leagues_in(season: str) -> list[str]:
+    """The leagues a season's data should hold. A league that joins later has
+    only the seasons backfilled for it: its entry says so with `first_season`
+    (like "2526"), or the ingest would scrape it for older seasons and the
+    blocking league check would fail a re-run of one."""
+    return [lg for lg, meta in LEAGUES.items() if season >= meta.get("first_season", season)]
+
+
 # Tables soccerdata still serves via read_player_season_stats().
 NATIVE_STAT_TYPES = ["standard", "shooting", "misc"]
 

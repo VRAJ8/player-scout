@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from builders import match_row, matches
-from scout import pipeline_events, shots as S, xg as X
+from scout import pipeline_events, shots as S, touchmap, xg as X
 from scout.quality import DataQualityError
 
 HOME, AWAY = 1, 2
@@ -44,6 +44,18 @@ def test_a_shot_knows_its_situation_body_and_the_pass_that_set_it_up(tmp_path):
     assert (first["situation"], first["body"], first["first_touch"], first["goal"]) == ("open_play", "head", True, True)
     assert (first["assister_id"], first["assist_type"], first["assist_x"]) == (7, "cross", 85)
     assert second["situation"] == "corner" and pd.isna(second["assister_id"]) and second["assist_type"] == "none"
+
+
+def test_tables_cover_the_leagues_in_LEAGUES_and_nothing_else_in_the_cache(tmp_path, monkeypatch):
+    # A league backfilled before it joins LEAGUES has no player-match rows to catch it,
+    # and its shots would have trained the model.
+    for league in ("ENG-Premier League", "ENG-Championship"):
+        folder = tmp_path / f"{league}_2526"
+        folder.mkdir()
+        (folder / "7.json").write_text("null")
+    (tmp_path / "ENG-Premier League_2425").mkdir()
+    monkeypatch.setattr(touchmap, "EVENTS_DIR", tmp_path)
+    assert [d.name for d in touchmap.season_dirs("2526")] == ["ENG-Premier League_2526"]
 
 
 def test_distance_and_angle_from_the_penalty_spot():

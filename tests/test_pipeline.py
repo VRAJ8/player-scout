@@ -10,6 +10,7 @@ import pytest
 
 from builders import match_row, matches
 from pipeline import assets, checks, defs
+from scout import config
 from scout.config import LEAGUES
 
 
@@ -84,12 +85,38 @@ def test_xg_is_set_against_non_penalty_goals(tmp_path):
     assert npxg == pytest.approx(0.8) and goals == 1
 
 
+def test_xg_is_set_against_goals_in_each_league(tmp_path):
+    rows = [(10, 1, True, "open_play"), (10, 1, True, "penalty"), (20, 2, False, "corner"), (20, 2, True, "corner")]
+    path = _shots(tmp_path, rows)
+    pd.read_parquet(path).assign(league=["A", "A", "B", "B"]).to_parquet(path)
+    xg = tmp_path / "xg.parquet"
+    pd.DataFrame({"game_id": [10, 20], "player_id": [1, 2], "np_xg": [0.6, 1.5]}).to_parquet(xg)
+    assert checks.xg_against_goals_by_league(path, xg) == {"A": (pytest.approx(0.6), 1), "B": (pytest.approx(1.5), 1)}
+
+
+def test_a_league_running_hot_warns_behind_a_calm_total(stubbed):
+    monkeypatch, _ = stubbed
+    monkeypatch.setattr(checks, "xg_against_goals_by_league",
+                        lambda s, x: {"A": (500.0, 600), "B": (500.0, 410)})   # the total is level
+    result, built = _refresh()
+    assert result.success and "site_data" in built
+    cal = {e.check_name: e.passed for e in result.get_asset_check_evaluations()}
+    assert cal["calibrated"] and not cal["calibrated_in_each_league"]
+
+
 # --- seasons -----------------------------------------------------------------------
 
 @pytest.mark.parametrize("today, season", [
     (date(2026, 10, 1), "2627"), (date(2027, 7, 31), "2627"), (date(2027, 8, 1), "2728")])
 def test_a_season_starts_in_august(today, season):
     assert assets.current_season(today) == season
+
+
+def test_a_league_that_joined_later_is_not_expected_in_older_seasons(monkeypatch):
+    monkeypatch.setitem(config.LEAGUES, "TST-Later", {"first_season": "2526"})
+    assert "TST-Later" not in config.leagues_in("2425")
+    assert "TST-Later" in config.leagues_in("2526") and "TST-Later" in config.leagues_in("2627")
+    assert "ENG-Premier League" in config.leagues_in("2324")
 
 
 def test_partitions_run_from_the_first_season_to_now():
@@ -116,7 +143,8 @@ def test_data_checks_block_and_the_warnings_do_not():
     assert specs == {"one_row_per_player_match": True, "every_league_has_matches": True,
                      "every_match_is_whole": True, "fresh": False,
                      "xg_covers_every_match": True, "shots_agree_with_style_counts": True,
-                     "calibrated": False, "values_cover_every_match": True,
+                     "calibrated": False, "calibrated_in_each_league": False,
+                     "values_cover_every_match": True,
                      "browser_engine_matches_python": True, "matches_football_panel": False,
                      "serves_this_export": False}
 
@@ -152,6 +180,7 @@ def stubbed(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "matches_without_xg", lambda m, x: 0)
     monkeypatch.setattr(checks, "shots_against_style", lambda m, s: (0, 0))
     monkeypatch.setattr(checks, "xg_against_goals", lambda s, x: (1000.0, 1010))
+    monkeypatch.setattr(checks, "xg_against_goals_by_league", lambda s, x: {"ENG-Premier League": (500.0, 505)})
     monkeypatch.setattr(checks, "matches_without_values", lambda m, v: 0)
     return monkeypatch, ran
 

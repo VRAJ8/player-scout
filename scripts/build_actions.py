@@ -24,7 +24,7 @@ from scout import actions as A
 from scout.config import DATA_PROCESSED
 from scout.files import write_parquet_atomic
 from scout.source_whoscored import NoEventData
-from scout.touchmap import EVENTS_DIR
+from scout.touchmap import EVENTS_DIR, season_dirs
 
 
 def seasons_cached() -> list[str]:
@@ -33,7 +33,7 @@ def seasons_cached() -> list[str]:
 
 def build(season: str) -> pd.DataFrame:
     parts, skipped = [], 0
-    for league_dir in sorted(EVENTS_DIR.glob(f"*_{season}")):
+    for league_dir in season_dirs(season):
         league = league_dir.name.rsplit("_", 1)[0]
         for f in sorted(league_dir.glob("*.json")):
             try:

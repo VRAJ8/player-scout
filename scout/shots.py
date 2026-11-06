@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from scout.source_whoscored import NoEventData
-from scout.touchmap import EVENTS_DIR
+from scout.touchmap import season_dirs
 
 PITCH_X, PITCH_Y = 105.0, 68.0
 POST = 3.66 / PITCH_Y * 100          # half the goal's width, in Opta's y units
@@ -99,7 +99,7 @@ def match_shots(path: str | Path) -> pd.DataFrame:
 def season(season: str) -> pd.DataFrame:
     """Every cached match's shots for a season, with its league."""
     parts = []
-    for league_dir in sorted(EVENTS_DIR.glob(f"*_{season}")):
+    for league_dir in season_dirs(season):
         for f in sorted(league_dir.glob("*.json")):
             try:
                 s = match_shots(f)

@@ -52,6 +52,11 @@ class NotFinished(ValueError):
 # the same in the language the page came in ("FT", "F", "MS", "Fim").
 FINISHED = 6
 
+# Opta's period for a penalty shootout. Each kick is logged as the taker's shot,
+# and a goal if it went in. scout/shots.py and scout/actions.py have always left
+# them out; the top five have no knockout matches, so this reader never met one.
+SHOOTOUT = 5
+
 # Feeds WhoScored lists as finished that hold next to nothing. Like a match
 # Opta didn't cover, they're unavailable: no rows, rather than a 90-minute
 # match with no events in it.
@@ -90,6 +95,8 @@ def load_match(path: str | Path) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     rows = []
     for e in raw.get("events", []):
+        if (e.get("period") or {}).get("value") == SHOOTOUT:
+            continue
         q = {
             qual["type"]["displayName"]: qual.get("value")
             for qual in (e.get("qualifiers") or [])

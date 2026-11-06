@@ -87,6 +87,21 @@ def xg_against_goals(shots: Path, xg: Path) -> tuple[float, int]:
     return float(npxg), int(goals)
 
 
+def xg_against_goals_by_league(shots: Path, xg: Path) -> dict[str, tuple[float, int]]:
+    """{league: (npxG, non-penalty goals)}. The season's totals can hide a league
+    that runs hot behind one that runs cold: in 2025/26 the Premier League ran
+    9% over its goals and the Bundesliga 4% under, in a season within 3%."""
+    rows = _rows("""
+        with games as (select distinct game_id, league from read_parquet(?)),
+             xg as (select league, sum(np_xg) as npxg from read_parquet(?) join games using (game_id)
+                    group by league),
+             goals as (select league, count(*) filter (where goal and situation != 'penalty') as n
+                       from read_parquet(?) group by league)
+        select league, npxg, n from xg join goals using (league) order by league""",
+                 str(shots), str(xg), str(shots))
+    return {league: (float(npxg), int(n)) for league, npxg, n in rows}
+
+
 def matches_without_values(matches: Path, values: Path) -> int:
     """Matches in a season's player-match file with no action values: the
     values fell behind the matches."""

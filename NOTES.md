@@ -1018,6 +1018,69 @@ Douvikas and Calvert-Lewin give way to Emersonn, Bakambu and Muniz. Peio
 Canales and Mujaid Sadick leave the index: without Rayo-Athletic's 24'
 they have under 5 starts.
 
+## A sixth league: the Championship (5 Nov 2026)
+
+Own xG removed the last thing tying the engine to five leagues, so we probed
+three more on `own-xg`, before it merged: 20 regular-season matches each of
+the Eredivisie, Primeira Liga and Championship. All 60 feeds had the top
+five's shape and went through `load_match`, the shots and action tables, the
+pipeline checks and `build_index`, no captcha. Nothing in the fixture list
+marks a coverage gap (`matchIsOpta` is false on all 5,708 finished top-five
+fixtures), so only fetching shows one: the Eredivisie's Conference League
+play-offs were null feeds, both of the two fetched.
+
+The Championship won on players. In the sample, 82 of 481 had 900+ top-five
+minutes in 2023-27, 19% of its minutes, against 6% for the Primeira and 4%
+for the Eredivisie. The same players either side of the line is what an eye
+test needs, and what no other league gives.
+
+Prerequisites, none of which changes the top five (same folders, `shots_2526`
+rebuilt identical at 44,049 rows, 150 matches re-aggregated with no
+difference, no shootout anywhere in the cache):
+
+- `touchmap.season_dirs`: `shots.season` and `build_actions` walked the events
+  folder, so a league merely cached entered xG training. They read LEAGUES now.
+- `load_match` drops penalty shootouts (period 5), which the play-offs can
+  reach. Tested on a doctored copy only: no real feed holds one.
+- `ingest_events._slug` gives `eng-premier-league`, not `eng`, or two English
+  leagues would share a log. The ingest's log names change with it.
+- `config.leagues_in(season)` and `first_season` in a LEAGUES entry: a league
+  that joins later isn't expected in older seasons.
+- `calibrated_in_each_league`, a warning at |z| > 3: the season's total can
+  hide a league running hot behind a cold one. No season trips it (largest
+  2.7, the Premier League in 2025/26).
+
+The backfill sits in `~/soccerdata-championship` (`SOCCERDATA_DIR`, with its
+own `config/league_dict.json`), because `main` lacks the LEAGUES gate and a
+Championship folder in `~/soccerdata` would enter xG training at the next
+refresh. It moves across only after the gate has merged.
+
+A captcha stopped it on 5 Nov, 334 matches and 96 minutes in, at 17 s a match.
+It stopped there on purpose, nothing retried. Cached: 354 of 725 -- 350 of
+557 from 2025/26 (everything to 30 Jan, plus seven seeded later) and 4 of 168
+from 2026/27. The rest should go in smaller sittings, 2026/27 first, clear of
+the refresh: the last-15 window wants current matches, and these stop in
+January.
+
+All 354 are whole: no null or unfinished feed, the smallest at 0.79 of the
+median's 1,206 touches, none under 92 minutes, no unmapped position, shots
+table and style pipeline agreeing on every player-match. Trained only on the
+top five, the model gives 859.4 npxG for 855 non-penalty goals (+0.5%, z -0.2;
+chance alone allows about 6%), AUC 0.77. The top five's unseen-league gaps ran
+-5.7% to +10.8%. Single months swing (October +19%, November -11%), which is
+why the 20-match read of -10% meant nothing. It's a league of long throws:
+5.5% of its shots come from throw-ins against 2.4% in the top five, and on
+those the model gives 40.4 for 31 goals (z -1.7). Within chance, but the first
+thing to recheck on a full season. Assisted share 0.677 (top five 0.709).
+
+Left before it can ship: the other 371 matches; `"first_season": "2526"` in
+LEAGUES and a real `league_dict.json`; pooled or fixed percentile scale
+(adding a league keeps 7.4-7.9 of 10 names; among the same candidates pooled
+keeps 9.3, fixed 9.6); site and report wording that says five leagues
+(`Landing.tsx`, `Universe.tsx`, `Seasons.tsx`, `reports.py`); `--level`
+compares raw npxG+xA across leagues, with no league adjustment; and the eye
+test, the same players either side of promotion and relegation first.
+
 ## Known rough edges / next steps
 
 1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
