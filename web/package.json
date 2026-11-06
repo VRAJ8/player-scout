@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run tests/engine.test.ts tests/touches.test.ts tests/writeup.test.ts",
+    "test": "vitest run tests/engine.test.ts tests/touches.test.ts tests/writeup.test.ts tests/daily.test.ts",
     "test:parity": "vitest run tests/parity.test.ts"
   },
   "dependencies": {

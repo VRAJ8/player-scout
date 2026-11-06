@@ -1018,6 +1018,50 @@ Douvikas and Calvert-Lewin give way to Emersonn, Bakambu and Muniz. Peio
 Canales and Mujaid Sadick leave the index: without Rayo-Athletic's 24'
 they have under 5 starts.
 
+## Blind Scout (5 Nov 2026)
+
+A daily game at `/daily`: one hidden player a day, the same for everyone,
+presented as a scouting file with the name blacked out. Eight guesses. Name
+anyone and the engine says how close that player's style is; every wrong guess
+unseals another clue, and the guesses glow on the style map. The point is a
+reason to come back and something to share, and the engine is the game, so it
+needs no new data and no server. Rules in `web/src/game/daily.ts` (no React,
+so `web/tests/daily.test.ts` plays them), a viewer's games in localStorage
+(`game/store.ts`, guarded: it plays on without it), the page in
+`web/src/pages/Daily.tsx`, `components/game/`.
+
+- It runs on the season view, not the 15-match one. A fan guesses the player
+  they know: on form Olise was 56th for Saka and Yamal 102nd; over 38 matches
+  14th and 21st. Season players have no map position of their own, so they sit
+  where the universe puts them, and a hidden player must be in both indexes
+  (the touch map is the 15-match one, and says so).
+- Heat within a role is the engine's own rank, on a log scale (35-99): 5th
+  rather than 15th matters more than 300th rather than 310th. Griezmann and
+  Raphinha read hot for Kane, Rrahmani and Dunk for van Dijk, Kimmich for Rice.
+- Heat across roles says nothing about the player, only how far apart the two
+  roles are: the distance between their centres on the map, 0 to 1, and it tops
+  out at warm. Two things that looked obvious failed first. Map distance per
+  player: t-SNE keeps neighbours, not long distances, so Palmer and Hakimi came
+  out "wrong end of the pitch" for Saka. Cosine across roles: a good player is
+  high in most things for his role, so Kane looks more like Rice (0.62) than
+  Wirtz (0.20). Role centres hold: W-AM 0.03, CM-DM 0.07, ST-W 0.24, W-FB 0.34,
+  ST-CB 1.
+- Clues, one per wrong guess: touch map, role, radar, top three traits, league
+  and age, npxG and xA, three closest, club. The last guess has the whole file.
+- The pool (`web/src/game/pool.ts`, 327 names) is written by hand: the data has
+  minutes and clubs but no idea of fame, and a rule from club strength and
+  minutes missed Bruno and Bellingham and let in third-choice full-backs. A
+  file is its place in the list, so once live only add to the end. A player
+  out of either index is skipped; 8 are now (Musiala, Rodrygo, Gavi, Isco...).
+- A file turns over at midnight UTC, so everyone is on the same one; `?n=`
+  opens an old one. `FILE_ONE` is launch day: set it when it deploys, or the
+  first files are skipped.
+- The result shared is the band of each guess, never a name.
+- `UniverseCanvas` gained `marks` (a player in a colour, named, the map still
+  lit) and `still` (no zoom, so a phone can scroll past it); the end of a game
+  uses `selected` and `matches` as they were, so the map flies to the hidden
+  player with a line to every guess.
+
 ## Known rough edges / next steps
 
 1. Backfill 2024/25: done 30 Sept 2026 (see State). It doesn't change
@@ -1126,8 +1170,8 @@ The site (`web/`) is static and searches in the browser -- see "Portfolio
 site". Routes: `/` landing, `/explore`, `/player/:id` (filters and the
 comparison in the query string: `?sp=&level=&age=&n=&vs=`), `/universe` (every
 player on the style map, `?p=` selects one; `web/src/components/universe/`:
-Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests), and
-`/player-or-team`, the write-up (`web/src/pages/Writeup.tsx`): it renders
+Canvas 2D, d3-zoom for the camera, d3-quadtree for hit tests), `/daily`, the
+game (see "Blind Scout"), and `/player-or-team`, the write-up (`web/src/pages/Writeup.tsx`): it renders
 `docs/player-or-team.md` itself (imported `?raw`, parsed by `marked` 18.1.1,
 pinned; `web/src/data/writeup.ts`), so GitHub and the site show one text.
 The transfer test's live charts (the curve, the traits, the three
