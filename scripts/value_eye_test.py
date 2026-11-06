@@ -26,7 +26,7 @@ import pandas as pd
 from scout import vaep, xt
 from scout.config import DATA_PROCESSED
 from scout.panel import fold
-from scout.pipeline_events import attach_understat
+from scout.pipeline_events import attach_xg
 
 sys.path.append(str(Path(__file__).resolve().parent))   # after scout/, which scripts/scout.py would shadow
 from vaep_report import MODELS  # noqa: E402
@@ -86,7 +86,7 @@ def main() -> None:
     per = pd.read_parquet(path)
     vals = [c for c in per.columns if c not in ("game_id", "player_id")]
 
-    m = attach_understat(pd.read_parquet(DATA_PROCESSED / f"player_matches_{args.season}.parquet"), args.season)
+    m = attach_xg(pd.read_parquet(DATA_PROCESSED / f"player_matches_{args.season}.parquet"), args.season)
     m = m.merge(per, on=["game_id", "player_id"], how="left").fillna({c: 0.0 for c in vals})
     tot = m.groupby("player_id").agg(player=("player", "last"), team=("team", "last"),
                                      minutes=("minutes", "sum"), np_xg=("np_xg", "sum"), xa=("xa_open", "sum"),

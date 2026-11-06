@@ -51,17 +51,55 @@ def latest_kickoff(path: Path) -> date | None:
     return date.fromisoformat(latest[:10]) if latest else None
 
 
-def understat_coverage(matches: Path, join: Path) -> dict[str, float]:
-    """Share of WhoScored minutes the Understat join matched, overall ("all")
-    and per league -- the same measure as the pipeline's 95% gate."""
+def matches_without_xg(matches: Path, xg: Path) -> int:
+    """Matches with a shot in a season's player-match file but no xG: new
+    matches were ingested and the xG not rebuilt. A match without a shot has
+    nothing to value, and the per-90s leave it out."""
+    return _rows("""
+        select count(*) from (
+            select distinct game_id from read_parquet(?) where shots > 0
+            except select distinct game_id from read_parquet(?))""", str(matches), str(xg))[0][0]
+
+
+def shots_against_style(matches: Path, shots: Path) -> tuple[int, int]:
+    """(player-matches where the shots table and the style pipeline count a
+    different number of shots, shots by players missing from the line-ups):
+    the same JSON read by different code. A player with events but no
+    line-up entry (one Monza player against Milan, 2024/25) has no row to
+    compare with, so his shots are counted apart."""
+    return _rows("""
+        with mine as (select game_id, player_id, count(*) as n from read_parquet(?) group by all),
+             style as (select game_id, player_id, shots from read_parquet(?)
+                       where game_id in (select game_id from mine))
+        select count(*) filter (where s.player_id is not null and coalesce(m.n, 0) != s.shots),
+               coalesce(sum(m.n) filter (where s.player_id is null), 0)
+        from mine m full outer join style s using (game_id, player_id)""",
+                 str(shots), str(matches))[0]
+
+
+def xg_against_goals(shots: Path, xg: Path) -> tuple[float, int]:
+    """(the season's npxG, its non-penalty goals): a calibrated model's two
+    totals agree within chance -- goals scatter around npxG by about its
+    square root."""
+    npxg = _rows("select sum(np_xg) from read_parquet(?)", str(xg))[0][0] or 0.0
+    goals = _rows("select count(*) from read_parquet(?) where goal and situation != 'penalty'",
+                  str(shots))[0][0]
+    return float(npxg), int(goals)
+
+
+def xg_against_goals_by_league(shots: Path, xg: Path) -> dict[str, tuple[float, int]]:
+    """{league: (npxG, non-penalty goals)}. The season's totals can hide a league
+    that runs hot behind one that runs cold: in 2025/26 the Premier League ran
+    9% over its goals and the Bundesliga 4% under, in a season within 3%."""
     rows = _rows("""
-        select coalesce(m.league, 'all') as league,
-               sum(case when j.player_id is not null then m.minutes else 0 end) / sum(m.minutes)
-        from read_parquet(?) m
-        left join (select distinct game_id, player_id from read_parquet(?)) j
-               using (game_id, player_id)
-        group by rollup (m.league)""", str(matches), str(join))
-    return {league: float(share) for league, share in rows}
+        with games as (select distinct game_id, league from read_parquet(?)),
+             xg as (select league, sum(np_xg) as npxg from read_parquet(?) join games using (game_id)
+                    group by league),
+             goals as (select league, count(*) filter (where goal and situation != 'penalty') as n
+                       from read_parquet(?) group by league)
+        select league, npxg, n from xg join goals using (league) order by league""",
+                 str(shots), str(xg), str(shots))
+    return {league: (float(npxg), int(n)) for league, npxg, n in rows}
 
 
 def matches_without_values(matches: Path, values: Path) -> int:

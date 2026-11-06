@@ -30,7 +30,7 @@ inverted wingers who create. It works that out from the events.
   shooting, defending, aerial, positioning, discipline.
 - **Output level beside style.** Style and level come apart: Harry Kane's
   closest style match is Antoine Griezmann, who produces half his goal
-  threat (0.37 npxG per 90 to 0.77). Results show npxG and open-play xA per
+  threat (0.34 npxG per 90 to 0.62). Results show npxG and open-play xA per
   90, and `--level` keeps only those at his output.
 - **Set pieces, measured properly.** Who takes set pieces is the coach's
   call, so it's kept out of the style match and shown separately — as duty
@@ -74,7 +74,7 @@ inverted wingers who create. It works that out from the events.
 
 ```
 WhoScored match events ──> per-player per-match counts ──┐
-Understat shots (xG, assister, situation) ───────────────┴─> joined per player-match
+  └──> every shot ──> our own xG model ──> xG and xA ─────┴─> per player-match
   ──> last 15 matches: sum counts, divide by minutes once
   ──> role: most-started role, near-ties settled by career; hybrids in both
   ──> per-90 rates and style ratios, small samples shrunk toward the role
@@ -84,16 +84,19 @@ Understat shots (xG, assister, situation) ────────────�
 
 1. **Ingest.** Opta event streams from WhoScored, one match at a time: every
    event's type, outcome, start and end coordinates, and qualifiers (cross,
-   through ball, key pass, corner, free kick). Understat adds per-shot xG
-   with the assister and the situation (open play, corner, set piece,
-   penalty).
+   through ball, key pass, corner, free kick).
 2. **Count.** Per player per match: progressive passes from the ball's
    forward gain, passes into the final third and box from end coordinates,
    touches by third, defensive line height — creation counted from open play
    only.
-3. **Join.** The two sources share no ids and disagree on names and kickoff
-   times, so teams are matched by squad overlap, games by team pair and date,
-   players by name within each game, then a vote across games.
+3. **Value the shots.** Every shot's expected goals, from what's known before
+   it's struck: where it was taken, the body part, the situation, and the
+   pass that set it up, whose passer gets the xA. A gradient-boosted model
+   (scikit-learn), and no season is valued by a model that saw it: each is
+   valued by one trained on the others. Each season's npxG lands within 3%
+   of its non-penalty goals. (Understat supplied xG until October 2026;
+   ours agrees with it per player at r 0.98, varies less from match to match,
+   and doesn't tie the engine to Understat's five leagues.)
 4. **Window and rate.** Sum each player's last 15 matches and divide by
    minutes once, so a 12-minute cameo and a full 90 combine correctly.
 5. **Compare.** Percentile within role, centre at zero, weight each trait
@@ -114,7 +117,7 @@ directions": scores went from a 0.956–0.968 band to 0.30–0.72.
 take-ons isn't the best dribbler in Europe. Success rates and xG per shot are
 pulled toward the role's rate by a prior worth *k* attempts, and *k* comes
 from split-half reliability (rate each player on odd and even matches,
-correlate): 75 for take-ons, 50 for aerials, 30 shots for xG per shot, 150
+correlate): 75 for take-ons, 50 for aerials, 25 shots for xG per shot, 150
 deliveries for set pieces (on four seasons; one season had said 100). Tackle success didn't survive: across players it
 varies no more than chance does in 5 of 8 roles, so it isn't a feature.
 
@@ -126,7 +129,7 @@ matches score higher (0.58 vs 0.55 on average), which had given second roles
 58% of lists for 45% of starts.
 
 **Fail loudly.** `scout/quality.py` stops the pipeline when features are
-empty or constant, the Understat join covers under 95% of minutes, or a
+empty or constant, xG covers under 95% of minutes, or a
 position code has no role. The web app keeps serving its last good index
 when new data fails those checks, and says why.
 
@@ -187,11 +190,11 @@ among everyone in his role (about 370 players)? Over two changes of season
 | | players | old self comes first | median rank of old self |
 |---|---|---|---|
 | stayed at their club | 1,286 | 22% | 7th |
-| changed club | 352 | 10% | 20th |
+| changed club | 352 | 11% | 19th |
 | by chance | | 0.3% | ~185th |
 
 Changing club halves how often a player finds himself, but he still does so
-33 times more often than chance: the engine mostly measures the player, and
+37 times more often than chance: the engine mostly measures the player, and
 partly his team. Mbappé's 2024/25 at Real Madrid picks out his 2023/24 at
 PSG first among 246 strikers. Passing volume follows the team most — pass
 accuracy's rank correlation across seasons falls from 0.73 for players who
@@ -215,7 +218,7 @@ pip install -r requirements.txt
 
 # data (see "Data and terms" below)
 python scripts/ingest_events.py --season 2627      # WhoScored events, resumable
-python scripts/ingest_understat.py --season 2627   # then xG/xA for the same matches
+python scripts/build_xg.py --season 2627           # then xG/xA for its shots
 
 # command line
 python scripts/scout.py "Michael Olise"
@@ -246,11 +249,13 @@ pytest -q && npm test --prefix web
 
 ```
 scripts/ingest_events.py     WhoScored events -> per-match player rows
-scripts/ingest_understat.py  Understat shots -> xG/xA, joined to those rows
+scripts/build_xg.py          every shot -> our own xG/xA per player-match
 scripts/scout.py             command-line search
 scout/source_whoscored.py    event JSON -> per-player counts
-scout/source_understat.py    Understat JSON -> per-player xG/xA
-scout/understat_join.py      matching the two sources
+scout/shots.py               every shot, and the pass that set it up
+scout/xg.py                  the xG model, and xA for the passer
+scout/source_understat.py,   Understat's xG, the source until October 2026,
+scout/understat_join.py        kept to check ours against (scripts/xg_report.py)
 scout/features_events.py     window, per-90s, ratios, shrinkage, roles
 scout/quality.py             the quality gate
 scout/pipeline_events.py     percentiles, centring, weighting, index
@@ -287,16 +292,18 @@ This repository contains no data.
   statistics without a licence. The site shows only figures derived from the
   events, credits the source, and the data comes down if WhoScored asks.
   Check the terms before running the ingest yourself.
-- **Understat** (xG and xA). No published terms; its support has said the data
-  is free for non-commercial use. It's credited here and on the site.
+- **Understat** supplied xG and xA until October 2026; the site's are now
+  computed here from the WhoScored events. Understat is still used to check
+  our model against, and has no published terms; its support has said the
+  data is free for non-commercial use.
 
 The screenshots show derived statistics for illustration. This project is
 not affiliated with either site.
 
 ## Next
 
-- On-ball value in the comparison drawer and in the scouting reports' facts.
-- More leagues — the pipeline is league-agnostic.
+- On-ball value in the scouting reports' facts.
+- More leagues: with its own xG, nothing in the pipeline is tied to five.
 - Comparable-transfer valuation: price a player off what his nearest
   neighbours sold for.
 - What events can't see: movement off the ball, which would take tracking

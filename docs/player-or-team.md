@@ -21,21 +21,21 @@ data, the short answer:
 
 - **Mostly the player.** Build the engine on one season, then on the next,
   separately. A player who changed club in between still picks out his old
-  self first among about 370 players in his role 10% of the time, 33 times
+  self first among about 370 players in his role 11% of the time, 37 times
   more often than chance. Over whole seasons his old self is in his top 5
-  41% of the time.
+  40% of the time.
 - **Partly the team.** Changing club halves how often a player finds
-  himself: 22% to 10% over 15 matches, 44% to 19% over a season. And the way
+  himself: 22% to 11% over 15 matches, 43% to 20% over a season. And the way
   his profile changes points toward his new club's players.
 - **The team lives in specific traits.** How much a player passes, how
   accurately, and where on the pitch he gets the ball all follow the team.
   Take-ons, crosses, passes into the box, key passes, tackles and fouls won
   go with the player.
 - **Defenders carry the most team, wingers the least.** Over a season,
-  centre-backs who moved found themselves 5% of the time against 35% for
-  those who stayed. Wingers who moved found themselves about as often as
-  wingers who stayed (only 20 of them over a season, but 15-match windows
-  agree).
+  centre-backs who moved found themselves 8% of the time against 32% for
+  those who stayed. Wingers who moved found themselves nearly as often as
+  wingers who stayed, 45% against 51% (only 20 of them over a season, but
+  15-match windows agree).
 - **Taking the team out is harder than it looks.** Both attempts either
   cost the players who stayed, or beat the benchmark while failing a
   football eye test.
@@ -47,8 +47,9 @@ the team out that didn't make it, and why the more impressive one failed.
 
 Each player is described by 36 features in nine trait groups (passing
 volume, progression, creation, carrying, shooting, defending, aerial,
-positioning, discipline). They come from WhoScored's Opta event streams and
-Understat's shot-level xG, over his last 15 matches. Counts are summed
+positioning, discipline). They come from WhoScored's Opta event streams,
+with expected goals and assists from my own model, trained on the same
+events' shots, over his last 15 matches. Counts are summed
 across those matches and divided by minutes once. Small samples are pulled
 toward the role's average by an amount estimated from the data. Set pieces
 are left out, because who takes them is the coach's call. Each feature then
@@ -95,9 +96,9 @@ Over each player's last 15 matches of each season:
 | | players | old self first | in top 5 | in top 10 | median rank |
 |---|---:|---:|---:|---:|---:|
 | stayed at his club | 1,286 | 22% | 45% | 57% | 7th |
-| changed club | 352 | 10% | 29% | 38% | 20th |
-| · within his league | 185 | 9% | 32% | 42% | 14th |
-| · to another league | 167 | 11% | 25% | 32% | 27th |
+| changed club | 352 | 11% | 29% | 40% | 19th |
+| · within his league | 185 | 9% | 34% | 45% | 15th |
+| · to another league | 167 | 13% | 24% | 35% | 28th |
 | by chance | | 0.3% | 1.7% | 3.4% | ~185th |
 
 Over his last 38 matches of each season (900+ minutes and 10+ starts, so
@@ -105,10 +106,10 @@ fewer players qualify, ranked in pools of about 310):
 
 | | players | old self first | in top 5 | in top 10 | median rank |
 |---|---:|---:|---:|---:|---:|
-| stayed at his club | 1,069 | 44% | 68% | 77% | 2nd |
-| changed club | 234 | 19% | 41% | 52% | 9th |
-| · within his league | 131 | 22% | 47% | 61% | 6th |
-| · to another league | 103 | 16% | 33% | 41% | 16th |
+| stayed at his club | 1,069 | 43% | 68% | 78% | 2nd |
+| changed club | 234 | 20% | 40% | 52% | 9th |
+| · within his league | 131 | 24% | 44% | 62% | 7th |
+| · to another league | 103 | 15% | 34% | 39% | 17th |
 | by chance | | 0.3% | 1.6% | 3.2% | ~155th |
 
 <!-- figure: curve -->
@@ -117,21 +118,21 @@ Four things stand out.
 
 **Both groups are far above chance.** The engine mostly measures the
 player. Kylian Mbappé's first season at Real Madrid picks out his last at
-PSG first among 246 strikers, at a similarity of 0.93. Nicolai Remberg
+PSG first among 246 strikers, at a similarity of 0.95. Nicolai Remberg
 (Holstein Kiel to Hamburg) and Martín Zubimendi (Real Sociedad to
 Arsenal, 7th of 162) kept their profiles too.
 
-**Changing club halves it**, at either window, and costs about a third of
-the hit rate further down the list: in the top 10, movers manage 38%
+**Changing club halves it**, at either window, and costs close to a third
+of the hit rate further down the list: in the top 10, movers manage 40%
 against stayers' 57%.
 
 **A move to another league costs about twice as much as one within a
-league**: median rank 27th against 14th over 15 matches, 16th against 6th
+league**: median rank 28th against 15th over 15 matches, 17th against 7th
 over a season. A new league usually means a bigger change of team style,
 as well as new opponents and a new tempo.
 
-**A longer window doubles the hit rate for both groups** (22% to 44% for
-stayers). Over 15 matches, a lot of what looks like "not himself" is
+**A longer window doubles the hit rate for both groups** (22% to 43% for
+stayers, 11% to 20% for movers). Over 15 matches, a lot of what looks like "not himself" is
 noise. That matters for how a profile should be read, and comes up again
 below.
 
@@ -140,21 +141,21 @@ where the samples allow:
 
 | role | stayed: first / median rank | moved: first / median rank | movers |
 |---|---:|---:|---:|
-| centre-back | 35% / 4th | 5% / 21st | 63 |
-| full-back | 43% / 2nd | 15% / 16th | 62 |
-| striker | 42% / 2nd | 21% / 4th | 48 |
-| central midfielder | 45% / 2nd | 31% / 4th | 32 |
-| winger | 50% / 1st | 50% / 2nd | 20 |
+| centre-back | 32% / 3rd | 8% / 23rd | 63 |
+| full-back | 43% / 2nd | 16% / 10th | 62 |
+| striker | 40% / 2nd | 21% / 4th | 48 |
+| central midfielder | 46% / 2nd | 28% / 6th | 32 |
+| winger | 51% / 1st | 45% / 2nd | 20 |
 
 The 15-match windows agree that defenders travel worst and wingers best:
-centre-backs who moved have a median rank of 45th, against 13th for those
-who stayed, while wingers who moved find themselves 21% of the time against
-25% for those who stayed. Among the
-most-played movers, the ones who changed most are almost all defenders.
-Maxence Lacroix (Wolfsburg to Crystal Palace) put his old self 146th of
-428; Nikola Milenković (Fiorentina to Nottingham Forest) 119th; Malick
-Thiaw (Milan to Newcastle) 116th; Marc Guéhi (Palace to Manchester City)
-45th. A defender's profile is largely how he passes and where he stands,
+centre-backs who moved have a median rank of 43rd, against 12th for those
+who stayed, while wingers who moved find themselves 27% of the time against
+24% for those who stayed. Among the most-played movers, the ones who
+changed most are almost all defenders. Adrien Truffert (Rennes to
+Bournemouth) put his old self 163rd of 370 full-backs; Maxence Lacroix
+(Wolfsburg to Crystal Palace) 144th of 428 centre-backs; Nikola Milenković
+(Fiorentina to Nottingham Forest) 140th; Jay Idzes (Venezia to Sassuolo)
+114th. A defender's profile is largely how he passes and where he stands,
 and how much of the ball his team has, how high its line is and how it
 builds up are the coach's decisions. A winger's profile is beating a man,
 crossing, and where he receives the ball, and that comes with him.
@@ -174,12 +175,12 @@ stayers, who kept the team, and drop for movers.
 | passing volume | 0.71 | 0.46 | 0.24 |
 | positioning | 0.56 | 0.39 | 0.17 |
 | progression | 0.57 | 0.43 | 0.14 |
-| shooting | 0.47 | 0.35 | 0.12 |
+| shooting | 0.47 | 0.38 | 0.09 |
 | carrying | 0.40 | 0.34 | 0.07 |
-| creation | 0.36 | 0.30 | 0.06 |
 | discipline | 0.56 | 0.50 | 0.06 |
 | aerial | 0.53 | 0.48 | 0.06 |
 | defending | 0.44 | 0.39 | 0.05 |
+| creation | 0.36 | 0.32 | 0.04 |
 
 <!-- /figure -->
 
@@ -189,7 +190,8 @@ passes into the final third (0.64 to 0.38), the share of long balls (0.70
 to 0.46) and passes per 90 (0.76 to 0.53). The features that don't drop at
 all are key passes (0.39 and 0.40), passes into the box (0.50 and 0.49),
 fouls won (0.60 and 0.59), take-ons (0.64 and 0.61), crosses (0.59 and
-0.55) and tackles (0.48 and 0.46).
+0.55), tackles (0.48 and 0.46) and expected assists from open play (0.34
+and 0.32).
 
 Any coach would recognise the split. The system decides how much of the
 ball a player gets, where he gets it, and how safely he is asked to use it.
@@ -203,11 +205,11 @@ profile changed. Then take the direction from his old club's players in
 his role to his new club's, both measured in the earlier season, with him
 left out. If the team didn't matter, the two directions would be unrelated
 (a cosine around 0). They aren't. The mean cosine is 0.15 and it is
-positive for 72% of 248 movers. With clubs shuffled at random between
+positive for 75% of 248 movers. With clubs shuffled at random between
 movers in the same role it is 0.01, and 95% of shuffles fall between −0.05
-and 0.07. Over whole seasons it is 0.16 against 0.02. A player who moves
+and 0.07. Over whole seasons it is 0.16 against 0.01. A player who moves
 starts to look like his new teammates. Antoine Semenyo (Bournemouth to
-Manchester City) still ranks his old self 14th of 221 wingers, but the
+Manchester City) still ranks his old self 23rd of 221 wingers, but the
 earlier profile his new one sits closest to is Omar Marmoush's, at City.
 
 <!-- figure: examples -->
@@ -215,7 +217,9 @@ earlier profile his new one sits closest to is Omar Marmoush's, at City.
 ## Trying to take the team out
 
 If the team shows up in specific traits, the natural next step is to
-measure those traits relative to the team. I tried two ways.
+measure those traits relative to the team. I tried two ways, both while the
+engine still took its expected goals from Understat, when movers found
+themselves 10% of the time rather than 11%.
 
 **Measure passing against teammates.** Passes per 90 became a player's
 share of his team's passes while he was on the pitch; pass accuracy, the
@@ -295,8 +299,8 @@ and never taken from the engine, so it can tell the engine it's wrong.
 Saka should be in Olise's top 25; Gabriel and Saliba in van Dijk's top 15;
 Porro should be the closest match to Trent.
 
-The engine meets between 17 and 21 of the 30 depending on recent form, and
-the misses come in two kinds. Some are noise: Saka's 15-match window in
+The engine has met between 14 and 21 of the 30 since I wrote them down
+(the lists move with form), and the misses come in two kinds. Some are noise: Saka's 15-match window in
 early 2026/27 didn't look like his seasons. Others are about what defines
 a player. Trent and Porro share the trait that defines them (long, risky,
 line-breaking passing, at the 93rd to 100th percentiles), but Trent rarely
@@ -311,8 +315,9 @@ Dijk Rüdiger; giving strikers' shooting 2.5 times the weight made Kane's
 list all finishers and lost Griezmann and Álvarez. No fixed weighting is
 right, because what defines a player depends on what the scout is asking. So the
 site lets the scout ask: a focus (one trait group counts three times) and
-a timeframe (form over 15 matches, or the season over 38). With the passing
-focus, Porro is 11th for Trent; over the season, Saka is 16th for Olise.
+a timeframe (form over 15 matches, or the season over 38). When I added
+them, in early October, the passing focus took Porro to 11th for Trent and
+the season view put Saka 16th for Olise.
 
 ## A second axis, and what it can't see
 
@@ -355,7 +360,7 @@ site says so beside the number.
 - **A move across leagues costs about twice as much as one within a
   league**, on top of everything else that changes.
 - **Use a season, not a month.** Fifteen matches are form: a player who
-  stayed at his club finds himself 22% of the time over 15 matches and 44%
+  stayed at his club finds himself 22% of the time over 15 matches and 43%
   over 38. The site offers both and the season view should carry the
   decision.
 - **Expect a mover to drift toward his new club.** The profile you buy is

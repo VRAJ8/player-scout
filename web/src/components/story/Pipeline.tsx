@@ -17,9 +17,9 @@ function stages(meta: BundleMeta | null): Stage[] {
       body: `Every pass, tackle, take-on and aerial, with where it happened: ${matches} matches over two seasons, scraped headless with ad networks blocked and a watchdog for hung pages.`,
       tech: ['soccerdata', 'Selenium'],
       pair: {
-        title: 'Understat',
-        body: 'The xG of every shot and who assisted it, joined to WhoScored by matching teams, games and names, with a vote across games.',
-        tech: ['requests'],
+        title: 'Our own xG',
+        body: 'Every shot valued from where it was taken, how, and the pass that set it up, by a model trained on other seasons’ shots. The passer gets the xA.',
+        tech: ['scikit-learn'],
       },
     },
     {

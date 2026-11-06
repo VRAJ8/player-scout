@@ -39,7 +39,7 @@ import seleniumbase as sb
 import soccerdata as sd
 from soccerdata.whoscored import WHOSCORED_DATADIR
 
-from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES
+from scout.config import DATA_PROCESSED, DATA_RAW, LEAGUES, leagues_in
 from scout.files import write_parquet_atomic
 from scout.ingest_guard import (CAPTCHA_EXIT, CaptchaSeen, StallWatchdog, browser_killed,
                                 kill_and_flag, quit_or_kill)
@@ -334,7 +334,9 @@ LOGS = Path(__file__).resolve().parent.parent / "logs"
 
 
 def _slug(league: str) -> str:
-    return league.split("-", 1)[0].lower()  # ENG-Premier League -> eng
+    # ENG-Premier League -> eng-premier-league: not the country alone, or two
+    # English leagues would share a log and a place in the progress line.
+    return league.lower().replace(" ", "-")
 
 
 def _cached(league: str, season: str) -> int:
@@ -437,7 +439,7 @@ def main() -> None:
     if args.reaggregate:
         reaggregate_season(args.season)
     offline = args.combine_only or args.reaggregate
-    leagues = [] if offline else [args.league] if args.league else list(LEAGUES)
+    leagues = [] if offline else [args.league] if args.league else leagues_in(args.season)
 
     if args.parallel > 1 and len(leagues) > 1:
         failed_leagues, captcha = run_parallel(leagues, args)

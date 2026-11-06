@@ -86,7 +86,7 @@ export function Footer() {
   return (
     <footer className="footer">
       <span>
-        Event data: WhoScored (Opta) · xG and xA: Understat · an independent, non-commercial project
+        Event data: WhoScored (Opta) · xG and xA: our own model, from the same events · an independent, non-commercial project
       </span>
       <span>
         {meta ? `${meta.players.toLocaleString()} players · data to ${date(meta.latest_match)}` : ''}

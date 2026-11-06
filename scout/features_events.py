@@ -66,10 +66,11 @@ COUNT_COLS = [
 
 MEAN_COLS = ["avg_touch_x", "touch_x_spread", "avg_def_action_x", "avg_pass_length"]
 
-# Understat, summed like the counts but rated per 90 of the minutes Understat
-# covers (us_covered), not all minutes -- see pipeline_events.attach_understat.
-# Penalties and set-piece xA stay out, as set pieces do everywhere in style.
-UNDERSTAT_COLS = ["np_xg", "np_shots", "xa_open", "us_covered"]
+# xG and xA (scout/xg.py, or Understat's), summed like the counts but rated
+# per 90 of the minutes the source covers (xg_covered), not all minutes -- see
+# pipeline_events.attach_xg. Penalties and set-piece xA stay out, as set
+# pieces do everywhere in style.
+XG_COLS = ["np_xg", "np_shots", "xa_open", "xg_covered"]
 
 FEATURE_SPEC = {
     "passing_volume": [
@@ -161,8 +162,10 @@ SUCCESS_RATIOS = [
 
 # Average xG per non-penalty shot is shrunk toward the role's by this many
 # shots -- see derive(). Split-half reliability within role (odd vs even
-# matches, both seasons) gives 30 on players with 20+ shots and 31 with 40+.
-PRIOR_SHOTS = 30
+# matches, three completed seasons) gives 22-27 for our own xG on players with
+# 20, 40 and 60+ shots; the same estimate gives Understat's 26-31 (it was 30
+# when Understat fed the engine): our xG per shot is a little steadier.
+PRIOR_SHOTS = 25
 
 
 def bucket_map() -> dict[str, str]:
@@ -273,7 +276,7 @@ def rolling_window(matches: pd.DataFrame, last_n: int = 15) -> pd.DataFrame:
     """Most recent `last_n` matches per player, summed."""
     df, window, order = _windowed(matches, last_n)
 
-    present_counts = [c for c in COUNT_COLS + UNDERSTAT_COLS if c in window.columns]
+    present_counts = [c for c in COUNT_COLS + XG_COLS if c in window.columns]
     agg = {c: "sum" for c in present_counts}
     agg["minutes"] = "sum"
     for c in MEAN_COLS:
@@ -332,8 +335,8 @@ def derive(df: pd.DataFrame) -> pd.DataFrame:
         pooled = df.groupby("role")[[won, att]].transform("sum")
         prior = pooled[won] / pooled[att].replace(0, np.nan)
         df[name] = ((df[won] + k * prior) / (df[att] + k)).astype(float)
-    # Understat, per 90 of the minutes it covers.
-    us90 = (df["us_covered"] / 90.0).replace(0, np.nan)
+    # xG and xA, per 90 of the minutes the source covers.
+    us90 = (df["xg_covered"] / 90.0).replace(0, np.nan)
     df["np_xg_p90"] = df["np_xg"] / us90
     df["xa_open_p90"] = df["xa_open"] / us90
     # Shot quality. Two tap-ins are not a profile: shrink toward the role's

@@ -22,6 +22,12 @@ def _load():
     return mod
 
 
+def test_two_leagues_from_one_country_get_their_own_log():
+    slug = _load()._slug
+    assert slug("ENG-Premier League") == "eng-premier-league"
+    assert slug("ENG-Championship") != slug("ENG-Premier League")
+
+
 class FakeWhoScored:
     """soccerdata's WhoScored as the ingest uses it: a schedule, and match pages
     cached on first fetch and served from the cache after. `pages` is what

@@ -158,7 +158,7 @@ export default function Universe() {
       <div className="uni-axis" aria-hidden="true" style={side ? { left: (fit.left + window.innerWidth - fit.right) / 2 } : undefined}>
         <span>More attacking</span><span className="uni-axis-line" /><span>More defensive</span>
       </div>
-      <p className="uni-credit">Event data: WhoScored (Opta) · xG and xA: Understat</p>
+      <p className="uni-credit">Event data: WhoScored (Opta) · xG and xA: our own model</p>
 
       <AnimatePresence>
         {player && (

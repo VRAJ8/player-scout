@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from scout.config import LEAGUES
 from scout.features_events import window_matches
 from scout.quality import DataQualityError
 
@@ -27,6 +28,18 @@ GRID_X, GRID_Y = 18, 12  # cells ~5.8 m x 5.7 m on a 105 x 68 pitch
 # Where soccerdata caches match JSON (its own default, honouring the same
 # environment variable). Not imported from soccerdata: the tests don't install it.
 EVENTS_DIR = Path(os.environ.get("SOCCERDATA_DIR", Path.home() / "soccerdata")) / "data" / "WhoScored" / "events"
+
+
+def season_dirs(season: str) -> list[Path]:
+    """A season's cached event folders, for the leagues in LEAGUES.
+
+    The cache holds whatever was fetched, which isn't what the engine runs on.
+    Walking it would let a league backfilled before it joins LEAGUES into the
+    shots and action tables, and so into the models trained on them, with no
+    player-match rows to catch it: the checks would only see shots by players
+    "not in a line-up". Sorted, so the tables stay in the order they were built.
+    """
+    return sorted(d for d in EVENTS_DIR.glob(f"*_{season}") if d.name.rsplit("_", 1)[0] in LEAGUES)
 
 
 def _cell(v: float, n: int) -> int:
